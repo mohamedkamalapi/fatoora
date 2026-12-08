@@ -58,6 +58,7 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>',
     mic: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
     stop: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
+    chart: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
     calc: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.9H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 17 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1A1.7 1.7 0 0 0 23 11a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
@@ -323,6 +324,12 @@
     '.calc-g button.fn{color:#B42318;background:#FFF6F5;border-color:#F7E2DF}' +
     '.calc-g button.zero{grid-column:span 2}' +
     '.calc-acts{display:flex;gap:8px;margin-top:10px}' +
+    '.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}' +
+    '.stat{background:#fff;border:1px solid #EDEFF3;border-radius:16px;padding:14px}' +
+    '.stat-v{font-size:26px;font-weight:700;color:#123262;line-height:1.15}' +
+    '.stat-v.ok{color:#0E7C5A}' +
+    '.stat-v.warn{color:#B26A00}' +
+    '.stat-l{font-size:12px;color:#7A8296;margin-top:5px}' +
     '</style>';
 
   /* ================= voice ================= */
@@ -565,7 +572,7 @@
     } else if (m.kind === 'invoice') {
       inner = (m.photo_path ? '<img class="ph tall" data-img="' + esc(m.photo_path) + '" alt="">' : '') +
         '<div class="att"><div><div class="nm">فاتورة المورد</div><div class="bcode">' + timeOf(m.created_at) + '</div></div>' +
-        (isAdmin ? '' : '<span style="margin-inline-start:auto">' + statusPill(m.status) + '</span>') + '</div>' +
+        (isAdmin ? '' : '<span style="margin-inline-start:auto">' + (m.status === 'sent' ? '<span class="pill matched">خلصت</span>' : statusPill(m.status)) + '</span>') + '</div>' +
         (isAdmin ? '<div class="seg" data-inv="' + esc(m.id) + '">' +
           ['new', 'matched', 'sent'].map(function (k) {
             return '<button data-st="' + k + '" class="' + ((m.status || 'new') === k ? 'on' : '') + '">' +
@@ -599,7 +606,7 @@
   }
 
   /* ================= branch ================= */
-  var B = { token: '', branch: null, messages: [], loading: true, sheet: null };
+  var B = { token: '', branch: null, messages: [], loading: true, sheet: null, poll: null, lastCount: -1 };
 
   function startBranch(token) {
     B.token = token;
@@ -607,9 +614,11 @@
     if (cached) B.branch = cached;
     renderBranch();
     refreshBranch();
+    startPoll();
   }
 
   async function refreshBranch() {
+    var typed = $('#txt') ? $('#txt').value : '';
     try {
       var d = await getBranchState(B.token);
       if (!d || !d.branch) { renderNoLink(); return; }
@@ -618,6 +627,8 @@
       B.messages = d.messages || [];
       B.loading = false;
       renderBranch();
+      var t2 = $('#txt');
+      if (t2 && typed) { t2.value = typed; var s2 = $('#sendT'); if (s2) s2.disabled = !typed.trim(); }
     } catch (e) {
       B.loading = false;
       renderBranch();
@@ -647,19 +658,55 @@
     var name = B.branch ? B.branch.name : '';
     var sub = '<span class="dot"></span><b>فرع ' + esc(name || '…') + '</b><span class="grow"></span>' +
       (B.messages.length ? '<span class="lbl">' + cnt(B.messages.filter(function (m) { return m.kind === 'item'; }).length) + ' النهاردة</span>' : '');
-    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="calc" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
+    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="rep" aria-label="تقارير">' + ICON.chart + '</button>' +
+      '<button class="tb-btn" id="calc" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
       '<button class="tb-btn" id="refresh" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (B.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : threadHTML(B.messages, false)) +
       '</div>' + composerHTML();
     paintImages(app);
     bindBranch();
-    scrollBottom();
+    scrollBottom(B.lastCount !== B.messages.length);
+    B.lastCount = B.messages.length;
   }
 
-  function scrollBottom() {
-    var t = $('#thread');
-    if (t) window.scrollTo(0, document.body.scrollHeight);
+  function scrollBottom(force) {
+    if (!document.getElementById('thread')) return;
+    var near = (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 240);
+    if (force || near) window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  function openBranchReports() {
+    var inv = B.messages.filter(function (m) { return m.kind === 'invoice'; });
+    var done = inv.filter(function (m) { return m.status === 'sent'; }).length;
+    var pend = inv.length - done;
+    var today = inv.filter(function (m) { return sameDay(m.created_at, Date.now()); }).length;
+    var old = document.getElementById('repBg'); if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.className = 'calc-bg'; wrap.id = 'repBg';
+    wrap.innerHTML = '<div class="calc">' +
+      '<div class="calc-h"><b>تقارير الفرع</b><span style="flex:1"></span>' +
+      '<button class="tb-btn" id="repX" aria-label="إغلاق">✕</button></div>' +
+      '<div class="statgrid">' +
+        '<div class="stat"><div class="stat-v">' + today + '</div><div class="stat-l">فواتير النهاردة</div></div>' +
+        '<div class="stat"><div class="stat-v ok">' + done + '</div><div class="stat-l">خلصت</div></div>' +
+        '<div class="stat"><div class="stat-v warn">' + pend + '</div><div class="stat-l">لسه</div></div>' +
+        '<div class="stat"><div class="stat-v">' + inv.length + '</div><div class="stat-l">كل الفواتير</div></div>' +
+      '</div>' +
+      '<div class="pv" style="font-size:12px;color:#9aa1b0;text-align:center">بيتحدث لوحده أول ما الإدارة تأكد الفاتورة</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
+    var x = document.getElementById('repX'); if (x) x.addEventListener('click', function () { wrap.remove(); });
+  }
+
+  function startPoll() {
+    if (B.poll) clearInterval(B.poll);
+    B.poll = setInterval(function () {
+      if (document.hidden || !B.token) return;
+      if (document.querySelector('.calc-bg') || document.querySelector('.sheet-bg')) return;
+      refreshBranch();
+    }, 10000);
   }
 
   function bindBranch() {
@@ -669,6 +716,7 @@
     var rc = $('#recCancel'); if (rc) rc.addEventListener('click', cancelRec);
     var rs = $('#recSend'); if (rs) rs.addEventListener('click', finishRec);
     var cl = $('#calc'); if (cl) cl.addEventListener('click', openCalc);
+    var rp = $('#rep'); if (rp) rp.addEventListener('click', openBranchReports);
     var att = $('#att'); if (att) att.addEventListener('click', function () { $('#invInput').click(); });
     var ci = $('#camInput'); if (ci) ci.addEventListener('change', function () { if (ci.files[0]) openSheet(ci.files[0]); ci.value = ''; });
     var ii = $('#invInput'); if (ii) ii.addEventListener('change', function () { if (ii.files[0]) sendInvoice(ii.files[0]); ii.value = ''; });
@@ -769,7 +817,7 @@
   }
 
   /* ================= admin ================= */
-  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '' };
+  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null };
 
   function startAdmin() {
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
@@ -826,9 +874,77 @@
 
   function navHTML() {
     return '<nav class="nav">' +
-      '<button id="tabChats" class="' + (A.tab === 'settings' ? '' : 'on') + '">' + ICON.chat + 'محادثات</button>' +
+      '<button id="tabChats" class="' + (A.tab === 'chats' ? 'on' : '') + '">' + ICON.chat + 'محادثات</button>' +
+      '<button id="tabRep" class="' + (A.tab === 'reports' ? 'on' : '') + '">' + ICON.chart + 'تقارير</button>' +
       '<button id="tabSet" class="' + (A.tab === 'settings' ? 'on' : '') + '">' + ICON.gear + 'إعدادات</button>' +
       '</nav>';
+  }
+
+  function bindNav() {
+    var a = $('#tabChats'); if (a) a.addEventListener('click', function () { A.tab = 'chats'; renderAdmin(); });
+    var b = $('#tabRep'); if (b) b.addEventListener('click', function () { A.tab = 'reports'; renderAdmin(); loadStats(); });
+    var c = $('#tabSet'); if (c) c.addEventListener('click', function () { A.tab = 'settings'; renderAdmin(); });
+  }
+
+  async function adminStats() {
+    if (DEMO) {
+      var db = demoDB(), inv = db.messages.filter(function (m) { return m.kind === 'invoice'; });
+      return {
+        invoices_total: inv.length,
+        invoices_today: inv.filter(function (m) { return sameDay(m.created_at, Date.now()); }).length,
+        done: inv.filter(function (m) { return m.status === 'sent'; }).length,
+        pending: inv.filter(function (m) { return m.status !== 'sent'; }).length,
+        branches_total: BRANCHES.length,
+        branches_sent_today: 1,
+        items_today: db.messages.filter(function (m) { return m.kind === 'item' && sameDay(m.created_at, Date.now()); }).length
+      };
+    }
+    return rpc('admin_stats', { p_token: A.token || null });
+  }
+
+  async function loadStats() {
+    A.statsLoading = true;
+    if (A.tab === 'reports') renderAdmin();
+    try { A.stats = await adminStats(); } catch (e) { A.stats = null; console.error(e); }
+    A.statsLoading = false;
+    if (A.tab === 'reports') renderAdmin();
+  }
+
+  function reportsHTML() {
+    if (A.statsLoading && !A.stats) return '<div class="setpage"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
+    var s = A.stats;
+    if (!s) return '<div class="setpage"><div class="cardbox"><div class="cardhd">مش قادر أجيب الأرقام</div>' +
+      '<button class="btn btn-block" id="repRefresh">جرّب تاني</button></div></div>';
+    return '<div class="setpage">' +
+      '<div class="statgrid">' +
+        '<div class="stat"><div class="stat-v">' + (s.invoices_today || 0) + '</div><div class="stat-l">فواتير النهاردة</div></div>' +
+        '<div class="stat"><div class="stat-v ok">' + (s.done || 0) + '</div><div class="stat-l">خلصت</div></div>' +
+        '<div class="stat"><div class="stat-v warn">' + (s.pending || 0) + '</div><div class="stat-l">لسه</div></div>' +
+        '<div class="stat"><div class="stat-v">' + (s.branches_sent_today || 0) + ' / ' + (s.branches_total || 0) + '</div><div class="stat-l">فروع بعتت النهاردة</div></div>' +
+      '</div>' +
+      '<div class="cardbox"><div class="cardhd">الإجمالي</div>' +
+        '<div class="setrow"><div class="mid"><div class="nm">كل الفواتير</div></div><b style="color:#123262">' + (s.invoices_total || 0) + '</b></div>' +
+        '<div class="setrow"><div class="mid"><div class="nm">أصناف النهاردة</div></div><b style="color:#123262">' + (s.items_today || 0) + '</b></div>' +
+      '</div>' +
+      '<button class="btn btn-block" id="repRefresh">تحديث الأرقام</button>' +
+      '</div>';
+  }
+
+  function bindReports() {
+    var r = $('#repRefresh'); if (r) r.addEventListener('click', loadStats);
+  }
+
+  async function keyMeta() { if (DEMO) return { set: false }; return rpc('admin_key_meta', { p_token: A.token || null }); }
+  async function setKey(k) { if (DEMO) return { ok: true, masked: '••••' + k.slice(-4) }; return rpc('admin_set_openai_key', { p_key: k, p_token: A.token || null }); }
+  async function clearKey() { if (DEMO) return { ok: true }; return rpc('admin_clear_openai_key', { p_token: A.token || null }); }
+  async function testKey() { if (DEMO) return { ok: true }; return rpc('admin_test_openai_key', { p_token: A.token || null }); }
+  async function testCheck(id) { return rpc('admin_test_check', { p_token: A.token || null, p_request_id: id }); }
+
+  function renderKeyState() {
+    var el = $('#keyState'); if (!el) return;
+    var m = A.keyMeta;
+    if (!m || !m.set) { el.innerHTML = '<div class="pv" style="font-size:12px;color:#B26A00">مفيش مفتاح محفوظ</div>'; return; }
+    el.innerHTML = '<div class="pv" style="font-size:12px;color:#0E7C5A">محفوظ · ' + esc(m.masked || '') + '</div>';
   }
 
   function settingsHTML() {
@@ -844,6 +960,16 @@
         '<div id="nbout"></div>' +
       '</div>' +
       '<div class="cardbox"><div class="cardhd">مستخدمين</div><div id="users">' + (rows || '<div class="pv" style="font-size:12px;color:#9aa1b0">مفيش فروع لسه</div>') + '</div></div>' +
+      '<div class="cardbox"><div class="cardhd">مفتاح OpenAI</div>' +
+        '<div id="keyState"></div>' +
+        '<div class="field" style="margin-top:8px"><label>المفتاح</label><input class="inp" id="okey" placeholder="sk-..." dir="ltr" autocomplete="off" spellcheck="false"></div>' +
+        '<button class="btn btn-primary btn-block" id="okeySave">حفظ المفتاح</button>' +
+        '<div style="display:flex;gap:8px;margin-top:8px">' +
+          '<button class="btn btn-sm btn-block" id="okeyTest">اختبار المفتاح</button>' +
+          '<button class="btn btn-sm btn-block" id="okeyDel">مسح المفتاح</button>' +
+        '</div>' +
+        '<div class="pv" id="okeyMsg" style="font-size:12px;margin-top:8px;color:#7A8296">المفتاح بيتحفظ في السيرفر وبس، ومبيتعرضش تاني بعد الحفظ.</div>' +
+      '</div>' +
       '<button class="btn btn-block" id="logout">تسجيل خروج</button>' +
       '</div>';
   }
@@ -855,8 +981,6 @@
   }
 
   function bindSettings() {
-    var b1 = $('#tabChats'); if (b1) b1.addEventListener('click', function () { A.tab = 'chats'; renderAdmin(); });
-    var b2 = $('#tabSet'); if (b2) b2.addEventListener('click', function () { A.tab = 'settings'; renderAdmin(); });
     var nb = $('#nbname'); if (nb) nb.addEventListener('input', function () { A.newName = nb.value; });
     var add = $('#nbadd');
     if (add) add.addEventListener('click', async function () {
@@ -877,6 +1001,51 @@
     });
     $$('.cp').forEach(function (b) {
       b.addEventListener('click', function () { copyText(branchLink(b.getAttribute('data-t'))); });
+    });
+    renderKeyState();
+    keyMeta().then(function (m) { A.keyMeta = m; renderKeyState(); }).catch(function () {});
+    var sv = $('#okeySave');
+    if (sv) sv.addEventListener('click', async function () {
+      var k = ($('#okey') || {}).value || '';
+      k = k.trim();
+      if (!k) { toast('الصق المفتاح الأول', true); return; }
+      this.disabled = true; this.textContent = '…';
+      try {
+        var r = await setKey(k);
+        var el = $('#okey'); if (el) el.value = '';
+        A.keyMeta = { set: true, masked: (r && r.masked) || '' };
+        renderKeyState();
+        toast('المفتاح اتحفظ');
+      } catch (e) { toast('الحفظ فشل، جرّب تاني', true); console.error(e); }
+      this.disabled = false; this.textContent = 'حفظ المفتاح';
+    });
+    var tk = $('#okeyTest');
+    if (tk) tk.addEventListener('click', async function () {
+      var msg = $('#okeyMsg');
+      msg.style.color = '#7A8296'; msg.textContent = 'بنجرب المفتاح…';
+      try {
+        var r = await testKey();
+        if (!r || !r.request_id) { msg.textContent = (r && r.error === 'no_key') ? 'مفيش مفتاح محفوظ' : 'مش قادر أجرب'; return; }
+        var tries = 0;
+        var iv = setInterval(async function () {
+          tries++;
+          try {
+            var c = await testCheck(r.request_id);
+            if (c && c.done) {
+              clearInterval(iv);
+              msg.textContent = c.ok ? 'المفتاح شغال ✓' : 'المفتاح مش شغال (كود ' + c.status + ')';
+              msg.style.color = c.ok ? '#0E7C5A' : '#B42318';
+            } else if (tries > 10) { clearInterval(iv); msg.textContent = 'التجربة اتأخرت، جرّب تاني'; }
+          } catch (e) { clearInterval(iv); msg.textContent = 'التجربة فشلت'; }
+        }, 1500);
+      } catch (e) { msg.textContent = 'التجربة فشلت'; console.error(e); }
+    });
+    var dk = $('#okeyDel');
+    if (dk) dk.addEventListener('click', async function () {
+      this.disabled = true;
+      try { await clearKey(); A.keyMeta = { set: false }; renderKeyState(); toast('المفتاح اتمسح'); }
+      catch (e) { toast('المسح فشل', true); console.error(e); }
+      this.disabled = false;
     });
     var lo = $('#logout');
     if (lo) lo.addEventListener('click', function () {
@@ -907,7 +1076,7 @@
       sub = '<b>كل الفروع</b><span class="grow"></span>' +
         (unread ? '<span class="lbl">' + unread + ' جديد</span>' : '<span class="lbl">' + A.threads.length + ' فروع</span>');
     }
-    var body = A.tab === 'settings' ? settingsHTML() :
+    var body = A.tab === 'settings' ? settingsHTML() : A.tab === 'reports' ? reportsHTML() :
       '<div class="list hasnav">' +
         '<div class="tools">' +
           '<button class="btn btn-sm" id="csv">Excel</button>' +
@@ -916,7 +1085,8 @@
         '<div id="convs">' + (A.loading ? '<div class="skel"></div><div class="skel"></div>' : convsHTML()) + '</div>' +
       '</div>';
     app.innerHTML = ADMINCSS + VCSS + topbarHTML(sub, '') + body + navHTML();
-    if (A.tab === 'settings') bindSettings(); else bindAdminList();
+    bindNav();
+    if (A.tab === 'settings') bindSettings(); else if (A.tab === 'reports') bindReports(); else bindAdminList();
   }
 
   function convsHTML() {
@@ -936,8 +1106,6 @@
   }
 
   function bindAdminList() {
-    var t1 = $('#tabChats'); if (t1) t1.addEventListener('click', function () { A.tab = 'chats'; renderAdmin(); });
-    var t2 = $('#tabSet'); if (t2) t2.addEventListener('click', function () { A.tab = 'settings'; renderAdmin(); });
     var out = $('#out');
     if (out) out.addEventListener('click', function () { unstore('fs.session'); session = null; renderLogin(); });
     $$('.conv').forEach(function (c) {
