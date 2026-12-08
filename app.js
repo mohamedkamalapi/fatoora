@@ -135,11 +135,9 @@
       var u = path.indexOf('demo/inv') === 0 ? demoImg('inv') : demoImg('bc', path.split('/').pop());
       urlCache[path] = u; return Promise.resolve(u);
     }
-    var p = (session && session.access_token)
-      ? api('/storage/v1/object/sign/invoices/' + path, { method: 'POST', body: JSON.stringify({ expiresIn: 3600 }) })
-          .then(function (d) { var u = d.signedURL || ''; if (u.charAt(0) === '/') u = '/storage/v1' + u; return SB + u; })
-      : Promise.resolve(SB + '/storage/v1/object/invoices/' + path);
-    return p.then(function (u) { urlCache[path] = u; return u; });
+    var u = SB + '/storage/v1/object/public/invoices/' + path;
+    urlCache[path] = u;
+    return Promise.resolve(u);
   }
   function paintImages(root) {
     $$('[data-img]', root).forEach(function (el) {
@@ -236,7 +234,7 @@
       out.sort(function (x, y) { return new Date(y.last_at) - new Date(x.last_at); });
       return out;
     }
-    return rpc('admin_threads');
+    return rpc('admin_threads', { p_token: A.token || null });
   }
   async function adminOpen(branchId) {
     if (DEMO) {
@@ -246,13 +244,17 @@
       demoSave(db);
       return { branch: { id: b.id, name: b.name }, messages: db.messages.filter(function (m) { return m.branch_id === branchId; }) };
     }
-    return rpc('admin_open', { p_branch_id: branchId });
+    return rpc('admin_open', { p_branch_id: branchId, p_token: A.token || null });
   }
   async function adminPatch(id, patch) {
     if (DEMO) {
       var db = demoDB();
       db.messages.forEach(function (m) { if (m.id === id) for (var k in patch) m[k] = patch[k]; });
       demoSave(db); return;
+    }
+    if (A.token && !(session && session.access_token)) {
+      await rpc('admin_patch', { p_id: id, p_received: patch.received == null ? null : patch.received, p_status: patch.status || null, p_token: A.token });
+      return;
     }
     await api('/rest/v1/messages?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
   }
@@ -261,6 +263,10 @@
       var db = demoDB();
       db.messages.push({ id: uid(), branch_id: branchId, sender: 'admin', kind: 'text', note: text, created_at: new Date().toISOString() });
       demoSave(db); return;
+    }
+    if (A.token && !(session && session.access_token)) {
+      await rpc('admin_send', { p_branch_id: branchId, p_text: text, p_token: A.token });
+      return;
     }
     await api('/rest/v1/messages', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ branch_id: branchId, sender: 'admin', kind: 'text', note: text }) });
   }
@@ -280,7 +286,7 @@
       rows.sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
       return rows;
     }
-    return rpc('admin_export');
+    return rpc('admin_export', { p_token: A.token || null });
   }
   function previewOf(m) {
     if (m.kind === 'item') return (m.qty ? m.qty + ' × ' + money(m.price) : 'صنف') + (m.barcode ? ' · ' + m.barcode : '');
@@ -502,11 +508,11 @@
   }
 
   /* ================= admin ================= */
-  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true };
+  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '' };
 
   function startAdmin() {
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
-    if (!session || !session.access_token) { renderLogin(); return; }
+    if ((!session || !session.access_token) && !A.token) { renderLogin(); return; }
     renderAdmin(); refreshThreads();
   }
 
@@ -682,7 +688,14 @@
   function boot() {
     var q = new URLSearchParams(location.search);
     var token = q.get('b');
-    if (location.hash.replace(/^#/, '').indexOf('/admin') === 0) { startAdmin(); return; }
+    var h = location.hash.replace(/^#/, '');
+    if (h.indexOf('/admin') === 0) {
+      var parts = h.split('/');
+      var tk = (parts[2] || '').trim();
+      if (tk) { A.token = tk; store('fs.adminkey', tk); }
+      else { A.token = load('fs.adminkey') || ''; }
+      startAdmin(); return;
+    }
     if (token) { startBranch(token); return; }
     if (DEMO) { startAdmin(); return; }
     renderNoLink();
