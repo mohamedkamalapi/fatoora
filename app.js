@@ -1482,10 +1482,14 @@
     if (h.indexOf('/admin') === 0) {
       var parts = h.split('/');
       var tk = (parts[2] || '').trim();
-      if (tk) { claimDevice(tk); return; }
       A.token = load('fs.device') || '';
-      if (!A.token) { renderClaim(''); return; }
-      startAdmin(); return;
+      if (A.token) {
+        if (tk) { try { history.replaceState(null, '', location.pathname + location.search + '#/admin'); } catch (e) {} }
+        startAdmin(); return;
+      }
+      if (tk) { claimDevice(tk); return; }
+      renderClaim('');
+      return;
     }
     if (token) { startBranch(token); return; }
     if (DEMO) { startAdmin(); return; }
