@@ -910,7 +910,7 @@
       if (r && r.ok) {
         store('fs.device', dev);
         A.token = dev;
-        location.hash = '#/admin';
+        try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) { location.hash = '#/admin'; }
         startAdmin();
         return;
       }
@@ -1479,12 +1479,20 @@
     var q = new URLSearchParams(location.search);
     var token = q.get('b');
     var h = location.hash.replace(/^#/, '');
-    if (h.indexOf('/admin') === 0) {
-      var parts = h.split('/');
-      var tk = (parts[2] || '').trim();
+    var qclaim = (q.get('claim') || '').trim();
+    var qdev = (q.get('dev') || '').trim();
+    if (h.indexOf('/admin') === 0 || qclaim || qdev) {
+      var parts = h.indexOf('/admin') === 0 ? h.split('/') : [];
+      var tk = qclaim || (parts[2] || '').trim();
+      if (qdev) {
+        store('fs.device', qdev);
+        A.token = qdev;
+        try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
+        startAdmin(); return;
+      }
       A.token = load('fs.device') || '';
       if (A.token) {
-        if (tk) { try { history.replaceState(null, '', location.pathname + location.search + '#/admin'); } catch (e) {} }
+        if (tk) { try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {} }
         startAdmin(); return;
       }
       if (tk) { claimDevice(tk); return; }
