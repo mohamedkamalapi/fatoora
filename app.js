@@ -890,7 +890,6 @@
 
   function startAdmin() {
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
-    if ((!session || !session.access_token) && !A.token) { renderLogin(); return; }
     renderAdmin(); refreshThreads();
     adminCleanup().then(function (r) { if (r && r.deleted) console.log('cleanup', r.deleted); }).catch(function () {});
   }
@@ -1365,7 +1364,7 @@
 
   function bindAdminList() {
     var out = $('#out');
-    if (out) out.addEventListener('click', function () { unstore('fs.session'); session = null; renderLogin(); });
+    if (out) out.addEventListener('click', function () { unstore('fs.session'); session = null; location.href = location.pathname + '#/admin'; location.reload(); });
     $$('.conv').forEach(function (c) {
       c.addEventListener('click', function () { openThread(c.getAttribute('data-b')); });
     });
