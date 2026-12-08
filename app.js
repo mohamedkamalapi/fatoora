@@ -5,6 +5,7 @@
   var SB = String(CFG.supabaseUrl || '').replace(/\/$/, '');
   var KEY = CFG.supabaseAnonKey || '';
   var DEMO = !SB || CFG.demo === true;
+  var ADMIN_KEY = String(CFG.adminKey || '');
   var app = document.getElementById('app');
   var toastEl = document.getElementById('toast');
 
@@ -1050,6 +1051,7 @@
     var lo = $('#logout');
     if (lo) lo.addEventListener('click', function () {
       unstore('fs.session'); unstore('fs.adminkey');
+      store('fs.locked', '1');
       session = null; A.token = '';
       location.hash = '#/admin';
       renderLogin();
@@ -1226,8 +1228,9 @@
     if (h.indexOf('/admin') === 0) {
       var parts = h.split('/');
       var tk = (parts[2] || '').trim();
-      if (tk) { A.token = tk; store('fs.adminkey', tk); }
-      else { A.token = load('fs.adminkey') || ''; }
+      if (tk) { A.token = tk; store('fs.adminkey', tk); unstore('fs.locked'); }
+      else if (load('fs.locked')) { A.token = ''; }
+      else { A.token = load('fs.adminkey') || ADMIN_KEY; }
       startAdmin(); return;
     }
     if (token) { startBranch(token); return; }
