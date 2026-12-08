@@ -832,6 +832,47 @@
     renderAdmin(); refreshThreads();
   }
 
+  function newDeviceToken() {
+    var s = '', a = new Uint8Array(24);
+    if (window.crypto && crypto.getRandomValues) { crypto.getRandomValues(a); for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2); }
+    else { s = String(Date.now()) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+    return s;
+  }
+
+  async function claimDevice(code) {
+    app.innerHTML = '<div class="login"><div class="login-card"><div style="text-align:center;color:#123262;font-weight:700">بنجهز الجهاز…</div></div></div>';
+    var dev = newDeviceToken();
+    try {
+      var r = await rpc('admin_claim_device', { p_code: code, p_device: dev });
+      if (r && r.ok) {
+        store('fs.device', dev);
+        A.token = dev;
+        location.hash = '#/admin';
+        startAdmin();
+        return;
+      }
+      renderClaim(r && r.error === 'used' ? 'اللينك ده اتستخدم قبل كده. اطلب لينك جديد.' : 'اللينك مش صح. اطلب لينك جديد.');
+    } catch (e) { renderClaim('مش قادر أجهز الجهاز، جرّب تاني.'); }
+  }
+
+  function renderClaim(msg) {
+    app.innerHTML = '<div class="login"><div class="login-card">' +
+      '<div style="text-align:center;margin-bottom:14px"><img src="icon-192.png" style="width:54px;height:54px;border-radius:12px" alt="">' +
+      '<div style="font-weight:700;font-size:16px;margin-top:8px">فواتير صناع</div>' +
+      '<div style="font-size:12px;color:#7A8296">حساب الإدارة</div></div>' +
+      (msg ? '<div style="font-size:12px;color:#B42318;text-align:center;margin-bottom:10px">' + esc(msg) + '</div>' : '') +
+      '<div style="font-size:13px;color:#1F2430;text-align:center;line-height:1.6">الجهاز ده مش متسجل. افتح لينك الإدارة اللي معاك من المسؤول مرة واحدة، وبعدها هيدخل على طول من غير أي حاجة.</div>' +
+      '<div class="field" style="margin-top:12px"><label>أو الصق كود الجهاز</label><input class="inp" id="ccode" dir="ltr" placeholder="code" autocomplete="off"></div>' +
+      '<button class="btn btn-primary btn-block" id="cgo">تجهيز الجهاز</button>' +
+      '</div></div>';
+    var go = $('#cgo');
+    if (go) go.addEventListener('click', function () {
+      var v = ($('#ccode').value || '').trim();
+      if (!v) { toast('اكتب الكود', true); return; }
+      claimDevice(v);
+    });
+  }
+
   function renderLogin() {
     app.innerHTML = '<div class="login"><div class="login-card">' +
       '<div style="text-align:center;margin-bottom:14px"><img src="icon-192.png" style="width:54px;height:54px;border-radius:12px" alt="">' +
@@ -1059,11 +1100,10 @@
     });
     var lo = $('#logout');
     if (lo) lo.addEventListener('click', function () {
-      unstore('fs.session'); unstore('fs.adminkey');
-      store('fs.locked', '1');
+      unstore('fs.session'); unstore('fs.adminkey'); unstore('fs.device');
       session = null; A.token = '';
       location.hash = '#/admin';
-      renderLogin();
+      renderClaim('اتقفل على الجهاز ده. افتح لينك الإدارة تاني عشان يدخل.');
     });
   }
 
@@ -1237,9 +1277,9 @@
     if (h.indexOf('/admin') === 0) {
       var parts = h.split('/');
       var tk = (parts[2] || '').trim();
-      if (tk) { A.token = tk; store('fs.adminkey', tk); unstore('fs.locked'); }
-      else if (load('fs.locked')) { A.token = ''; }
-      else { A.token = load('fs.adminkey') || ADMIN_KEY; }
+      if (tk) { claimDevice(tk); return; }
+      A.token = load('fs.device') || '';
+      if (!A.token) { renderClaim(''); return; }
       startAdmin(); return;
     }
     if (token) { startBranch(token); return; }
