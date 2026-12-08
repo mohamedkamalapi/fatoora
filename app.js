@@ -682,7 +682,7 @@
   function boot() {
     var q = new URLSearchParams(location.search);
     var token = q.get('b');
-    if (location.hash.indexOf('/admin') === 0) { startAdmin(); return; }
+    if (location.hash.replace(/^#/, '').indexOf('/admin') === 0) { startAdmin(); return; }
     if (token) { startBranch(token); return; }
     if (DEMO) { startAdmin(); return; }
     renderNoLink();
