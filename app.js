@@ -83,7 +83,13 @@
     if (!db || !db.messages) { db = seed(); store(DKEY, db); }
     return db;
   }
-  function demoSave(db) { store(DKEY, db); }
+  function demoSave(db) {
+    try { localStorage.setItem(DKEY, JSON.stringify(db)); }
+    catch (e) {
+      db.messages.forEach(function (m, i) { if (i < db.messages.length - 6) m.photo_path = null; });
+      try { localStorage.setItem(DKEY, JSON.stringify(db)); } catch (e2) {}
+    }
+  }
   function branchByToken(t) {
     for (var i = 0; i < BRANCHES.length; i++) if (BRANCHES[i].token === t) return BRANCHES[i];
     return null;
@@ -156,12 +162,12 @@
       fr.onload = function () {
         var img = new Image();
         img.onload = function () {
-          var max = 1000, w = img.width, h = img.height;
+          var max = 760, w = img.width, h = img.height;
           if (w > max) { h = Math.round(h * max / w); w = max; }
           var c = document.createElement('canvas');
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          try { res(c.toDataURL('image/jpeg', 0.72)); } catch (e) { res(null); }
+          try { res(c.toDataURL('image/jpeg', 0.6)); } catch (e) { res(null); }
         };
         img.onerror = function () { res(null); };
         img.src = fr.result;
