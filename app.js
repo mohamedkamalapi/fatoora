@@ -54,7 +54,12 @@
     send: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12L4 4l3 8-3 8z"/></svg>',
     back: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     refresh: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg>',
-    out: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>'
+    out: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>',
+    mic: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
+    stop: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
+    calc: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.9H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 17 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1A1.7 1.7 0 0 0 23 11a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
 
   /* ================= data layer ================= */
@@ -291,7 +296,245 @@
   function previewOf(m) {
     if (m.kind === 'item') return (m.qty ? m.qty + ' × ' + money(m.price) : 'صنف') + (m.barcode ? ' · ' + m.barcode : '');
     if (m.kind === 'invoice') return 'فاتورة المورد';
+    if (m.kind === 'voice') return m.transcript || 'رسالة صوتية';
     return m.note || '';
+  }
+
+  var VCSS = '<style>' +
+    '.recbar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#FFF6F5;border-top:1px solid #F5DEDB;font-size:13px;color:#B42318}' +
+    '.recbar[hidden]{display:none}' +
+    '.rdot{width:9px;height:9px;border-radius:50%;background:#E5484D;animation:rp 1s infinite}' +
+    '@keyframes rp{50%{opacity:.2}}' +
+    '.cbtn.rec{background:#E5484D;border-color:#E5484D;color:#fff}' +
+    '.voice{min-width:180px}' +
+    '.voice audio{width:100%;height:36px;display:block;margin-bottom:6px}' +
+    '.vtxt{margin-top:7px;border-top:1px dashed #E4E7EC;padding-top:7px;line-height:1.5}' +
+    '.calc-bg{position:fixed;inset:0;background:rgba(18,32,60,.42);display:flex;align-items:flex-end;justify-content:center;z-index:90}' +
+    '.calc{width:100%;max-width:430px;background:#fff;border-radius:22px 22px 0 0;padding:14px 14px 18px;box-shadow:0 -10px 34px rgba(18,32,60,.2)}' +
+    '.calc-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}' +
+    '.calc-h b{font-size:15px;color:#123262}' +
+    '.calc-d{background:#F7F9FC;border:1px solid #EDEFF3;border-radius:14px;padding:10px 14px;direction:ltr;text-align:right;min-height:72px;display:flex;flex-direction:column;justify-content:flex-end}' +
+    '.calc-e{font-size:12px;color:#9aa1b0;min-height:15px}' +
+    '.calc-v{font-size:30px;font-weight:700;color:#123262;word-break:break-all;line-height:1.2}' +
+    '.calc-g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}' +
+    '.calc-g button{height:50px;border-radius:14px;border:1px solid #EDEFF3;background:#fff;font:inherit;font-size:19px;font-weight:600;color:#1F2430;cursor:pointer}' +
+    '.calc-g button.op{color:#123262;background:#F2F5FA}' +
+    '.calc-g button.eq{background:#123262;border-color:#123262;color:#fff;grid-row:span 2}' +
+    '.calc-g button.fn{color:#B42318;background:#FFF6F5;border-color:#F7E2DF}' +
+    '.calc-g button.zero{grid-column:span 2}' +
+    '.calc-acts{display:flex;gap:8px;margin-top:10px}' +
+    '</style>';
+
+  /* ================= voice ================= */
+  var REC = { mr: null, chunks: [], t0: 0, tick: null, sr: null, text: '', stream: null, active: false };
+
+  function recSupported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+  function fmtDur(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function audioUrl(path) { if (!path) return ''; if (DEMO || path.indexOf('demo/') === 0) return ''; return SB + '/storage/v1/object/public/invoices/' + path; }
+
+  async function uploadBlob(token, blob, ext, mime) {
+    if (DEMO) return { path: 'demo/' + uid() + '.' + ext };
+    var path = token + '/' + uid() + '.' + ext;
+    var r = await fetch(SB + '/storage/v1/object/invoices/' + path, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': mime || 'application/octet-stream', 'x-upsert': 'false' },
+      body: blob
+    });
+    if (!r.ok) throw new Error('upload ' + r.status);
+    return { path: path };
+  }
+
+  async function sendBranchVoice(token, path, dur, text) {
+    if (DEMO) return sendBranchMessage(token, { kind: 'voice', audio_path: path, duration_s: dur, transcript: text || '' });
+    return rpc('branch_send_voice', { p_token: token, p_audio_path: path, p_duration: dur, p_transcript: text || null });
+  }
+
+  function recTick() { var el = $('#rectime'); if (el) el.textContent = fmtDur((Date.now() - REC.t0) / 1000); }
+
+  function startTranscribe() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    try {
+      var r = new SR();
+      r.lang = 'ar-EG'; r.continuous = true; r.interimResults = false;
+      r.onresult = function (e) {
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) REC.text = (REC.text + ' ' + e.results[i][0].transcript).trim();
+        }
+      };
+      r.onerror = function () {};
+      r.onend = function () { if (REC.active && REC.sr) { try { r.start(); } catch (err) {} } };
+      r.start();
+      REC.sr = r;
+    } catch (e) { REC.sr = null; }
+  }
+
+  function stopTranscribe() { if (REC.sr) { try { REC.sr.onend = null; REC.sr.stop(); } catch (e) {} REC.sr = null; } }
+
+  function recUI(on) {
+    var mic = $('#mic'), bar = $('#recbar');
+    if (mic) { mic.classList[on ? 'add' : 'remove']('rec'); mic.innerHTML = on ? ICON.stop : ICON.mic; }
+    if (bar) bar.hidden = !on;
+  }
+
+  async function startRec() {
+    if (!recSupported()) { toast('المتصفح ده مش بيسجل صوت', true); return; }
+    if (REC.active) return;
+    try {
+      var st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      REC.stream = st;
+      var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      var mime = '';
+      for (var i = 0; i < types.length; i++) { if (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { mime = types[i]; break; } }
+      REC.chunks = []; REC.text = ''; REC.t0 = Date.now(); REC.active = true;
+      REC.mr = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st);
+      REC.mr.ondataavailable = function (e) { if (e.data && e.data.size) REC.chunks.push(e.data); };
+      REC.mr.start();
+      startTranscribe();
+      recUI(true);
+      recTick();
+      REC.tick = setInterval(recTick, 500);
+    } catch (e) {
+      REC.active = false; recUI(false);
+      toast('مش قادر أوصل للمايك، اسمح للتطبيق بالمايك', true); console.error(e);
+    }
+  }
+
+  function cancelRec() {
+    REC.active = false;
+    stopTranscribe();
+    clearInterval(REC.tick);
+    if (REC.mr && REC.mr.state !== 'inactive') { try { REC.mr.stop(); } catch (e) {} }
+    if (REC.stream) REC.stream.getTracks().forEach(function (t) { t.stop(); });
+    REC.mr = null; REC.stream = null; REC.chunks = []; REC.text = '';
+    recUI(false);
+  }
+
+  async function finishRec() {
+    if (!REC.mr || REC.mr.state === 'inactive') return;
+    var dur = Math.round((Date.now() - REC.t0) / 1000);
+    var mr = REC.mr;
+    await new Promise(function (res) { mr.onstop = res; try { mr.stop(); } catch (e) { res(); } });
+    stopTranscribe(); clearInterval(REC.tick);
+    if (REC.stream) REC.stream.getTracks().forEach(function (t) { t.stop(); });
+    var mime = String(mr.mimeType || 'audio/webm').split(';')[0];
+    var blob = new Blob(REC.chunks, { type: mime });
+    var text = REC.text;
+    REC.active = false; REC.mr = null; REC.stream = null; REC.chunks = [];
+    recUI(false);
+    if (blob.size < 1200 || dur < 1) { toast('التسجيل قصير جداً، جرّب تاني', true); return; }
+    toast('بنرفع الرسالة الصوتية…');
+    try {
+      var ext = mime.indexOf('mp4') >= 0 ? 'm4a' : (mime.indexOf('ogg') >= 0 ? 'ogg' : 'webm');
+      var up = await uploadBlob(B.token, blob, ext, mime);
+      await sendBranchVoice(B.token, up.path, dur, text);
+      await refreshBranch();
+      toast(text ? 'الصوت وصل' : 'الصوت وصل من غير نص');
+    } catch (e) { toast('الإرسال فشل، جرّب تاني', true); console.error(e); }
+  }
+
+  function micTap() { if (REC.active) finishRec(); else startRec(); }
+
+  /* ================= calculator ================= */
+  var CALC = { cur: '0', acc: null, op: null, expr: '', done: false };
+
+  function calcNum(n) { return String(Math.round(n * 1e6) / 1e6); }
+  function calcApply(a, b, op) {
+    if (op === '+') return a + b;
+    if (op === '−') return a - b;
+    if (op === '×') return a * b;
+    if (op === '÷') return b === 0 ? NaN : a / b;
+    return b;
+  }
+  function calcRender() {
+    var v = $('#calcV'), e = $('#calcE');
+    if (v) v.textContent = CALC.cur;
+    if (e) e.textContent = CALC.expr;
+  }
+  function calcKey(k) {
+    if (k === 'C') { CALC = { cur: '0', acc: null, op: null, expr: '', done: false }; calcRender(); return; }
+    if (k === '⌫') { CALC.cur = CALC.cur.length > 1 ? CALC.cur.slice(0, -1) : '0'; calcRender(); return; }
+    if (k === '=') {
+      if (CALC.acc !== null && CALC.op) {
+        var b = parseFloat(CALC.cur);
+        var r = calcApply(CALC.acc, b, CALC.op);
+        CALC.expr = calcNum(CALC.acc) + ' ' + CALC.op + ' ' + calcNum(b) + ' =';
+        CALC.cur = isFinite(r) ? calcNum(r) : 'خطأ';
+        CALC.acc = null; CALC.op = null; CALC.done = true;
+      }
+      calcRender(); return;
+    }
+    if (k === '+' || k === '−' || k === '×' || k === '÷') {
+      var v = parseFloat(CALC.cur);
+      if (!isFinite(v)) v = 0;
+      CALC.acc = CALC.acc === null ? v : calcApply(CALC.acc, v, CALC.op);
+      CALC.op = k; CALC.cur = calcNum(CALC.acc); CALC.done = true;
+      CALC.expr = calcNum(CALC.acc) + ' ' + k;
+      calcRender(); return;
+    }
+    if (k === '.') {
+      if (CALC.done) { CALC.cur = '0.'; CALC.done = false; calcRender(); return; }
+      if (CALC.cur.indexOf('.') < 0) CALC.cur += '.';
+      calcRender(); return;
+    }
+    if (CALC.done) { CALC.cur = '0'; CALC.done = false; CALC.expr = ''; }
+    CALC.cur = CALC.cur === '0' ? k : CALC.cur + k;
+    calcRender();
+  }
+
+  function closeCalc() { var b = $('#calcBg'); if (b) b.remove(); }
+
+  function useCalcResult() {
+    var val = CALC.cur;
+    if (val === 'خطأ') { toast('الناتج مش سليم', true); return; }
+    var price = $('#sPrice');
+    if (price) { price.value = val; closeCalc(); toast('السعر اتحط'); return; }
+    var txt = $('#txt');
+    if (txt) {
+      txt.value = val;
+      txt.dispatchEvent(new Event('input'));
+      closeCalc();
+      toast('الناتج اتحط في الرسالة');
+      return;
+    }
+    closeCalc();
+  }
+
+  function openCalc() {
+    closeCalc();
+    var keys = [
+      ['C', 'fn'], ['⌫', 'fn'], ['÷', 'op'], ['×', 'op'],
+      ['7', ''], ['8', ''], ['9', ''], ['−', 'op'],
+      ['4', ''], ['5', ''], ['6', ''], ['+', 'op'],
+      ['1', ''], ['2', ''], ['3', ''], ['=', 'eq'],
+      ['0', 'zero'], ['.', '']
+    ];
+    var g = keys.map(function (k) {
+      return '<button data-k="' + k[0] + '" class="' + k[1] + '">' + k[0] + '</button>';
+    }).join('');
+    var wrap = document.createElement('div');
+    wrap.className = 'calc-bg'; wrap.id = 'calcBg';
+    wrap.innerHTML = '<div class="calc">' +
+      '<div class="calc-h"><b>آلة حاسبة</b><span style="flex:1"></span>' +
+      '<button class="tb-btn" id="calcX" aria-label="إغلاق">✕</button></div>' +
+      '<div class="calc-d"><div class="calc-e" id="calcE"></div><div class="calc-v" id="calcV">0</div></div>' +
+      '<div class="calc-g">' + g + '</div>' +
+      '<div class="calc-acts"><button class="btn btn-block" id="calcCopy">نسخ الناتج</button>' +
+      '<button class="btn btn-primary btn-block" id="calcUse">استخدمه في الرسالة</button></div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) closeCalc(); });
+    $$('.calc-g button', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { calcKey(b.getAttribute('data-k')); });
+    });
+    $('#calcX').addEventListener('click', closeCalc);
+    $('#calcUse').addEventListener('click', useCalcResult);
+    $('#calcCopy').addEventListener('click', function () {
+      var t = CALC.cur;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('اتنسخ'); }).catch(function () { toast(t); });
+      else toast(t);
+    });
+    calcRender();
   }
 
   /* ================= shared pieces ================= */
@@ -328,6 +571,13 @@
             return '<button data-st="' + k + '" class="' + ((m.status || 'new') === k ? 'on' : '') + '">' +
               ({ new: 'جديد', matched: 'مطابق', sent: 'مرسل' })[k] + '</button>';
           }).join('') + '</div>' : '');
+    } else if (m.kind === 'voice') {
+      inner = '<div class="voice">' +
+        (audioUrl(m.audio_path) ? '<audio controls preload="metadata" src="' + esc(audioUrl(m.audio_path)) + '"></audio>' : '') +
+        '<div class="brow"><span class="bcode">رسالة صوتية · ' + fmtDur(m.duration_s) + '</span></div>' +
+        (m.transcript ? '<div class="txt vtxt">' + esc(m.transcript) + '</div>'
+          : '<div class="bcode" style="margin-top:6px">مفيش نص تلقائي للرسالة دي</div>') +
+        '</div>';
     } else {
       inner = '<div class="txt">' + esc(m.note || '') + '</div>';
     }
@@ -377,8 +627,14 @@
   }
 
   function composerHTML() {
-    return '<div class="composer"><div class="composer-in">' +
+    return VCSS +
+      '<div class="recbar" id="recbar" hidden><span class="rdot"></span><span id="rectime">0:00</span>' +
+      '<span style="flex:1"></span>' +
+      '<button class="btn btn-sm" id="recCancel">إلغاء</button>' +
+      '<button class="btn btn-sm btn-primary" id="recSend">إرسال</button></div>' +
+      '<div class="composer"><div class="composer-in">' +
       '<button class="cbtn primary" id="cam" aria-label="صوّر الباركود">' + ICON.cam + '</button>' +
+      '<button class="cbtn" id="mic" aria-label="رسالة صوتية">' + ICON.mic + '</button>' +
       '<button class="cbtn" id="att" aria-label="فاتورة المورد">' + ICON.clip + '</button>' +
       '<input class="cin" id="txt" placeholder="اكتب رسالة…" autocomplete="off">' +
       '<button class="csend" id="sendT" disabled aria-label="إرسال">' + ICON.send + '</button>' +
@@ -391,7 +647,8 @@
     var name = B.branch ? B.branch.name : '';
     var sub = '<span class="dot"></span><b>فرع ' + esc(name || '…') + '</b><span class="grow"></span>' +
       (B.messages.length ? '<span class="lbl">' + cnt(B.messages.filter(function (m) { return m.kind === 'item'; }).length) + ' النهاردة</span>' : '');
-    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="refresh" aria-label="تحديث">' + ICON.refresh + '</button>') +
+    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="calc" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
+      '<button class="tb-btn" id="refresh" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (B.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : threadHTML(B.messages, false)) +
       '</div>' + composerHTML();
@@ -408,6 +665,10 @@
   function bindBranch() {
     var rf = $('#refresh'); if (rf) rf.addEventListener('click', refreshBranch);
     var cam = $('#cam'); if (cam) cam.addEventListener('click', function () { $('#camInput').click(); });
+    var mic = $('#mic'); if (mic) mic.addEventListener('click', micTap);
+    var rc = $('#recCancel'); if (rc) rc.addEventListener('click', cancelRec);
+    var rs = $('#recSend'); if (rs) rs.addEventListener('click', finishRec);
+    var cl = $('#calc'); if (cl) cl.addEventListener('click', openCalc);
     var att = $('#att'); if (att) att.addEventListener('click', function () { $('#invInput').click(); });
     var ci = $('#camInput'); if (ci) ci.addEventListener('change', function () { if (ci.files[0]) openSheet(ci.files[0]); ci.value = ''; });
     var ii = $('#invInput'); if (ii) ii.addEventListener('change', function () { if (ii.files[0]) sendInvoice(ii.files[0]); ii.value = ''; });
@@ -508,7 +769,7 @@
   }
 
   /* ================= admin ================= */
-  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '' };
+  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '' };
 
   function startAdmin() {
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
@@ -543,20 +804,119 @@
     });
   }
 
+  var ADMINCSS = '<style>' +
+    '.nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:#fff;border-top:1px solid #EDEFF3;padding:6px 10px 8px;z-index:30;max-width:520px;margin:0 auto}' +
+    '.nav button{flex:1;border:0;background:transparent;padding:7px 4px;border-radius:12px;font:inherit;font-size:12px;color:#7A8296;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}' +
+    '.nav button.on{color:#123262;background:#F2F5FA;font-weight:700}' +
+    '.nav svg{width:21px;height:21px}' +
+    '.list.hasnav{padding-bottom:86px}' +
+    '.setpage{padding:12px 12px 86px}' +
+    '.cardbox{background:#fff;border:1px solid #EDEFF3;border-radius:16px;padding:14px;margin-bottom:12px}' +
+    '.cardhd{font-weight:700;font-size:14px;margin-bottom:10px;color:#123262}' +
+    '.setrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #F2F4F8}' +
+    '.setrow:last-child{border-bottom:0}' +
+    '.setrow .mid{flex:1;min-width:0}' +
+    '.setrow .nm{font-size:14px;font-weight:600;color:#1F2430}' +
+    '.setrow .pv{font-size:11px;color:#9aa1b0;direction:ltr;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.linkbox{margin-top:10px;background:#F7F9FC;border:1px dashed #C9D3E4;border-radius:12px;padding:10px;font-size:11px;direction:ltr;word-break:break-all;color:#123262;text-align:left}' +
+    '</style>';
+
+  function baseUrl() { return location.origin + location.pathname; }
+  function branchLink(token) { return baseUrl() + '?b=' + token; }
+
+  function navHTML() {
+    return '<nav class="nav">' +
+      '<button id="tabChats" class="' + (A.tab === 'settings' ? '' : 'on') + '">' + ICON.chat + 'محادثات</button>' +
+      '<button id="tabSet" class="' + (A.tab === 'settings' ? 'on' : '') + '">' + ICON.gear + 'إعدادات</button>' +
+      '</nav>';
+  }
+
+  function settingsHTML() {
+    var rows = A.threads.map(function (t) {
+      return '<div class="setrow"><div class="mid"><div class="nm">' + esc(t.name) + '</div>' +
+        '<div class="pv">' + esc(t.token ? branchLink(t.token) : '') + '</div></div>' +
+        (t.token ? '<button class="btn btn-sm cp" data-t="' + esc(t.token) + '">نسخ</button>' : '') + '</div>';
+    }).join('');
+    return '<div class="setpage">' +
+      '<div class="cardbox"><div class="cardhd">إضافة فرع</div>' +
+        '<div class="field"><label>اسم الفرع</label><input class="inp" id="nbname" placeholder="مثال: فرع المعادي ٣" value="' + esc(A.newName || '') + '"></div>' +
+        '<button class="btn btn-primary btn-block" id="nbadd">إضافة الفرع</button>' +
+        '<div id="nbout"></div>' +
+      '</div>' +
+      '<div class="cardbox"><div class="cardhd">مستخدمين</div><div id="users">' + (rows || '<div class="pv" style="font-size:12px;color:#9aa1b0">مفيش فروع لسه</div>') + '</div></div>' +
+      '<button class="btn btn-block" id="logout">تسجيل خروج</button>' +
+      '</div>';
+  }
+
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { toast('اتنسخ'); }).catch(function () { toast(t); });
+    } else { toast(t); }
+  }
+
+  function bindSettings() {
+    var b1 = $('#tabChats'); if (b1) b1.addEventListener('click', function () { A.tab = 'chats'; renderAdmin(); });
+    var b2 = $('#tabSet'); if (b2) b2.addEventListener('click', function () { A.tab = 'settings'; renderAdmin(); });
+    var nb = $('#nbname'); if (nb) nb.addEventListener('input', function () { A.newName = nb.value; });
+    var add = $('#nbadd');
+    if (add) add.addEventListener('click', async function () {
+      var nm = ($('#nbname').value || '').trim();
+      if (!nm) { toast('اكتب اسم الفرع', true); return; }
+      this.disabled = true; this.textContent = '…';
+      try {
+        var d = await adminAddBranch(nm);
+        A.newName = '';
+        $('#nbout').innerHTML = '<div class="linkbox">' + esc(branchLink(d.token)) + '</div>' +
+          '<button class="btn btn-sm btn-block" id="nbcopy" style="margin-top:8px">نسخ اللينك</button>';
+        var c = $('#nbcopy');
+        if (c) c.addEventListener('click', function () { copyText(branchLink(d.token)); });
+        toast('الفرع اتضاف');
+        await refreshThreads();
+      } catch (e) { toast('الإضافة فشلت', true); console.error(e); }
+      this.disabled = false; this.textContent = 'إضافة الفرع';
+    });
+    $$('.cp').forEach(function (b) {
+      b.addEventListener('click', function () { copyText(branchLink(b.getAttribute('data-t'))); });
+    });
+    var lo = $('#logout');
+    if (lo) lo.addEventListener('click', function () {
+      unstore('fs.session'); unstore('fs.adminkey');
+      session = null; A.token = '';
+      location.hash = '#/admin';
+      renderLogin();
+    });
+  }
+
+  async function adminAddBranch(name) {
+    if (DEMO) {
+      var tok = Math.random().toString(36).slice(2, 11);
+      var b = { id: uid(), name: name, token: tok, sort: BRANCHES.length + 1 };
+      BRANCHES.push(b);
+      return b;
+    }
+    return rpc('admin_add_branch', { p_name: name, p_token: A.token || null });
+  }
+
   function renderAdmin() {
     if (A.view === 'thread') return renderThread();
     var unread = A.threads.reduce(function (s, t) { return s + (t.unread || 0); }, 0);
-    var sub = '<b>كل الفروع</b><span class="grow"></span>' +
-      (unread ? '<span class="lbl">' + unread + ' جديد</span>' : '<span class="lbl">' + A.threads.length + ' فروع</span>');
-    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="out" aria-label="خروج">' + ICON.out + '</button>') +
-      '<div class="list">' +
+    var sub;
+    if (A.tab === 'settings') {
+      sub = '<b>الإعدادات</b><span class="grow"></span>';
+    } else {
+      sub = '<b>كل الفروع</b><span class="grow"></span>' +
+        (unread ? '<span class="lbl">' + unread + ' جديد</span>' : '<span class="lbl">' + A.threads.length + ' فروع</span>');
+    }
+    var body = A.tab === 'settings' ? settingsHTML() :
+      '<div class="list hasnav">' +
         '<div class="tools">' +
           '<button class="btn btn-sm" id="csv">Excel</button>' +
           '<button class="btn btn-sm" id="prt">طباعة</button>' +
         '</div>' +
         '<div id="convs">' + (A.loading ? '<div class="skel"></div><div class="skel"></div>' : convsHTML()) + '</div>' +
       '</div>';
-    bindAdminList();
+    app.innerHTML = ADMINCSS + VCSS + topbarHTML(sub, '') + body + navHTML();
+    if (A.tab === 'settings') bindSettings(); else bindAdminList();
   }
 
   function convsHTML() {
@@ -576,6 +936,8 @@
   }
 
   function bindAdminList() {
+    var t1 = $('#tabChats'); if (t1) t1.addEventListener('click', function () { A.tab = 'chats'; renderAdmin(); });
+    var t2 = $('#tabSet'); if (t2) t2.addEventListener('click', function () { A.tab = 'settings'; renderAdmin(); });
     var out = $('#out');
     if (out) out.addEventListener('click', function () { unstore('fs.session'); session = null; renderLogin(); });
     $$('.conv').forEach(function (c) {
@@ -610,7 +972,8 @@
     var sub = '<button class="tb-btn" id="back" style="width:28px;height:28px;min-height:28px;background:transparent;border:0;padding:0">' + ICON.back + '</button>' +
       '<b>' + esc(A.branchName || '') + '</b><span class="grow"></span>' +
       '<span class="lbl">' + cnt(items.length) + '</span>';
-    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="refreshT" aria-label="تحديث">' + ICON.refresh + '</button>') +
+    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="calcT" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
+      '<button class="tb-btn" id="refreshT" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (A.loading ? '<div class="skel"></div><div class="skel"></div>' : threadHTML(A.messages, true)) +
       '</div>' +
@@ -648,6 +1011,7 @@
       var p = b.getAttribute('data-photo');
       if (p) b.addEventListener('click', function (e) { if (e.target.tagName !== 'BUTTON') openPhoto(p); });
     });
+    var ct = $('#calcT'); if (ct) ct.addEventListener('click', openCalc);
     var txt = $('#txt'), snd = $('#sendT');
     txt.addEventListener('input', function () { snd.disabled = !txt.value.trim(); });
     txt.addEventListener('keydown', function (e) { if (e.key === 'Enter' && txt.value.trim()) sendReply(); });
