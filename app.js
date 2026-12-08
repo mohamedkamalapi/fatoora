@@ -560,14 +560,16 @@
   }
 
   function convsHTML() {
-    if (!A.threads.length) return '<div class="empty"><b>مفيش رسايل لسه</b><span>أول ما فرع يبعت حاجة هتظهر هنا</span></div>';
+    if (!A.threads.length) return '<div class="empty"><b>مفيش فروع</b><span>ضيف الفروع من قاعدة البيانات</span></div>';
     return A.threads.map(function (t) {
       var nm2 = (t.name || '').trim().replace(/^ال/, '');
       var initial = nm2.charAt(0) || (t.name || '').charAt(0);
+      var has = !!t.last_at;
+      var pv = has ? (t.last_preview || '') : 'لسه مبعتش حاجة';
       return '<div class="conv" data-b="' + esc(t.id) + '">' +
-        '<div class="av">' + esc(initial) + '</div>' +
-        '<div class="mid"><div class="nm">' + esc(t.name) + '</div><div class="pv">' + esc(t.last_preview || '') + '</div></div>' +
-        '<div class="end"><div class="tm">' + timeOf(t.last_at) + '</div>' +
+        '<div class="av"' + (has ? '' : ' style="opacity:.5"') + '>' + esc(initial) + '</div>' +
+        '<div class="mid"><div class="nm">' + esc(t.name) + '</div><div class="pv"' + (has ? '' : ' style="color:#9aa1b0"') + '>' + esc(pv) + '</div></div>' +
+        '<div class="end"><div class="tm">' + (has ? timeOf(t.last_at) : '') + '</div>' +
         (t.unread ? '<span class="badge">' + t.unread + '</span>' : '') + '</div>' +
         '</div>';
     }).join('');
