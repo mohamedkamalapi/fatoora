@@ -338,6 +338,14 @@
     '.invrow.net span,.invrow.net b{color:#123262;font-weight:700;font-size:14px}' +
     '.invrow .warn{color:#B26A00}' +
     '.accbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}' +
+    '.ifields{margin-top:8px;border-top:1px dashed #E4E7EC;padding-top:8px}' +
+    '.ifrow{display:flex;align-items:center;gap:6px;margin-bottom:6px}' +
+    '.ifrow>span{font-size:12px;color:#7A8296;width:44px;flex:0 0 auto}' +
+    '.ifin{flex:1;min-width:0;border:1px solid #E4E7EC;border-radius:10px;padding:7px 9px;font:inherit;font-size:13px;color:#1F2430;background:#fff}' +
+    '.icalc{flex:0 0 auto;width:34px;height:34px;border-radius:10px;border:1px solid #123262;background:#123262;color:#fff;font-size:15px;font-weight:700;cursor:pointer}' +
+    '.chips{display:flex;gap:6px;flex-wrap:wrap}' +
+    '.chip2{border:1px solid #E4E7EC;background:#fff;color:#54607A;font:inherit;font-size:12px;padding:7px 12px;border-radius:999px;cursor:pointer}' +
+    '.chip2.on{background:#123262;border-color:#123262;color:#fff;font-weight:700}' +
     '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
     '.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}' +
     '.stat{background:#fff;border:1px solid #EDEFF3;border-radius:16px;padding:14px}' +
@@ -458,7 +466,7 @@
   function micTap() { if (REC.active) finishRec(); else startRec(); }
 
   /* ================= calculator ================= */
-  var CALC = { cur: '0', acc: null, op: null, expr: '', done: false };
+  var CALC = { cur: '0', acc: null, op: null, expr: '', done: false, target: null };
 
   function calcNum(n) { return String(Math.round(n * 1e6) / 1e6); }
   function calcApply(a, b, op) {
@@ -484,7 +492,16 @@
         CALC.cur = isFinite(r) ? calcNum(r) : 'خطأ';
         CALC.acc = null; CALC.op = null; CALC.done = true;
       }
-      calcRender(); return;
+      calcRender();
+      if (CALC.target && CALC.cur !== 'خطأ') {
+        var t = CALC.target;
+        t.value = CALC.cur;
+        t.dispatchEvent(new Event('change'));
+        CALC.target = null;
+        closeCalc();
+        toast('الناتج اتحط');
+      }
+      return;
     }
     if (k === '+' || k === '−' || k === '×' || k === '÷') {
       var v = parseFloat(CALC.cur);
@@ -522,8 +539,9 @@
     closeCalc();
   }
 
-  function openCalc() {
+  function openCalc(target) {
     closeCalc();
+    CALC.target = target || null;
     if (!document.getElementById('vcss')) {
       var st = document.createElement('style');
       st.id = 'vcss';
@@ -589,7 +607,7 @@
         '</div>' +
         (isAdmin ? '<div class="recv">' +
           '<button class="chip ' + (m.received !== false ? 'on' : 'off') + '" data-recv="' + esc(m.id) + '">' +
-          (m.received !== false ? 'وصل' : 'مش مستلم') + '</button></div>' : '');
+          (m.received !== false ? 'وصل' : 'مش مستلم') + '</button></div>' : itemFieldsHTML(m));
     } else if (m.kind === 'invoice') {
       inner = (m.photo_path ? '<img class="ph tall" data-img="' + esc(m.photo_path) + '" alt="">' : '') +
         '<div class="att"><div><div class="nm">فاتورة المورد</div><div class="bcode">' + timeOf(m.created_at) + '</div></div>' +
@@ -611,6 +629,21 @@
     }
     return '<div class="row ' + side + '"><div class="bub" data-photo="' + esc(m.photo_path || '') + '">' + inner + '</div></div>';
   }
+  function itemFieldsHTML(m) {
+    var d = m.item_date ? String(m.item_date).slice(0, 10) : '';
+    var id = esc(m.id);
+    return '<div class="ifields">' +
+      '<div class="ifrow"><span>الكمية</span>' +
+        '<input class="ifin" inputmode="decimal" data-f="qty" data-m="' + id + '" value="' + (m.qty == null ? '' : m.qty) + '" placeholder="0">' +
+        '<button class="icalc" data-calc="qty" data-m="' + id + '" aria-label="حاسبة">=</button></div>' +
+      '<div class="ifrow"><span>السعر</span>' +
+        '<input class="ifin" inputmode="decimal" data-f="price" data-m="' + id + '" value="' + (m.price == null ? '' : m.price) + '" placeholder="0.00">' +
+        '<button class="icalc" data-calc="price" data-m="' + id + '" aria-label="حاسبة">=</button></div>' +
+      '<div class="ifrow"><span>التاريخ</span>' +
+        '<input class="ifin" type="date" data-f="date" data-m="' + id + '" value="' + d + '"></div>' +
+      '</div>';
+  }
+
   function threadHTML(messages, isAdmin) {
     if (!messages.length) {
       return '<div class="empty"><div class="ic">' +
@@ -680,7 +713,6 @@
     var sub = '<span class="dot"></span><b>فرع ' + esc(name || '…') + '</b><span class="grow"></span>' +
       (B.messages.length ? '<span class="lbl">' + cnt(B.messages.filter(function (m) { return m.kind === 'item'; }).length) + ' النهاردة</span>' : '');
     app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="rep" aria-label="تقارير">' + ICON.chart + '</button>' +
-      '<button class="tb-btn" id="calc" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
       '<button class="tb-btn" id="refresh" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (B.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : threadHTML(B.messages, false)) +
@@ -736,7 +768,23 @@
     var mic = $('#mic'); if (mic) mic.addEventListener('click', micTap);
     var rc = $('#recCancel'); if (rc) rc.addEventListener('click', cancelRec);
     var rs = $('#recSend'); if (rs) rs.addEventListener('click', finishRec);
-    var cl = $('#calc'); if (cl) cl.addEventListener('click', openCalc);
+    $$('.ifin').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var id = inp.getAttribute('data-m'), f = inp.getAttribute('data-f');
+        var body = { p_token: B.token, p_message_id: id };
+        if (f === 'qty') body.p_qty = inp.value === '' ? null : num(inp.value);
+        if (f === 'price') body.p_price = inp.value === '' ? null : num(inp.value);
+        if (f === 'date') body.p_item_date = inp.value || null;
+        rpc('branch_item_update', body).then(function () { toast('اتحفظ'); }).catch(function (e) { toast('الحفظ فشل', true); console.error(e); });
+      });
+    });
+    $$('.icalc').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-m'), f = b.getAttribute('data-calc');
+        var inp = document.querySelector('.ifin[data-m="' + id + '"][data-f="' + f + '"]');
+        openCalc(inp);
+      });
+    });
     var rp = $('#rep'); if (rp) rp.addEventListener('click', openBranchReports);
     var att = $('#att'); if (att) att.addEventListener('click', function () { $('#invInput').click(); });
     var ci = $('#camInput'); if (ci) ci.addEventListener('change', function () { if (ci.files[0]) openSheet(ci.files[0]); ci.value = ''; });
@@ -844,6 +892,7 @@
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
     if ((!session || !session.access_token) && !A.token) { renderLogin(); return; }
     renderAdmin(); refreshThreads();
+    adminCleanup().then(function (r) { if (r && r.deleted) console.log('cleanup', r.deleted); }).catch(function () {});
   }
 
   function newDeviceToken() {
@@ -1118,6 +1167,10 @@
     var r = $('#repRefresh'); if (r) r.addEventListener('click', loadStats);
   }
 
+  async function adminGetSettings() { if (DEMO) return { retention_days: 0 }; return rpc('admin_get_settings', { p_token: A.token || null }); }
+  async function adminSetRetention(d) { if (DEMO) return { retention_days: d }; return rpc('admin_set_retention', { p_days: d, p_token: A.token || null }); }
+  async function adminCleanup() { if (DEMO) return { deleted: 0 }; return rpc('admin_cleanup', { p_token: A.token || null }); }
+
   async function keyMeta() { if (DEMO) return { set: false }; return rpc('admin_key_meta', { p_token: A.token || null }); }
   async function setKey(k) { if (DEMO) return { ok: true, masked: '••••' + k.slice(-4) }; return rpc('admin_set_openai_key', { p_key: k, p_token: A.token || null }); }
   async function clearKey() { if (DEMO) return { ok: true }; return rpc('admin_clear_openai_key', { p_token: A.token || null }); }
@@ -1155,6 +1208,18 @@
         '</div>' +
         '<div class="pv" id="okeyMsg" style="font-size:12px;margin-top:8px;color:#7A8296">المفتاح بيتحفظ في السيرفر وبس، ومبيتعرضش تاني بعد الحفظ.</div>' +
       '</div>' +
+      '<div class="cardbox"><div class="cardhd">مسح الشات تلقائي</div>' +
+        '<div class="chips" id="retChips">' +
+          [[0, 'من غير مسح'], [30, '٣٠ يوم'], [60, '٦٠ يوم'], [90, '٩٠ يوم']].map(function (c) {
+            return '<button class="chip2" data-ret="' + c[0] + '">' + c[1] + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div style="font-size:12px;color:#54607A;line-height:1.8;margin-top:10px">' +
+          '<b style="color:#123262">اللي بيتمسح:</b> الرسائل النصية والرسائل الصوتية الأقدم من المدة المختارة.<br>' +
+          '<b style="color:#123262">اللي مش بيتمسح:</b> الأصناف والفواتير والأرقام المرتبطة بيها، وصور الفواتير، وحسابات الفروع.' +
+        '</div>' +
+        '<button class="btn btn-sm btn-block" id="retRun" style="margin-top:8px">نظّف دلوقتي</button>' +
+      '</div>' +
       '<button class="btn btn-block" id="logout">تسجيل خروج</button>' +
       '</div>';
   }
@@ -1191,6 +1256,24 @@
     });
     renderKeyState();
     keyMeta().then(function (m) { A.keyMeta = m; renderKeyState(); }).catch(function () {});
+    function paintRet(days) {
+      $$('.chip2').forEach(function (b) { b.classList[(Number(b.getAttribute('data-ret')) === Number(days)) ? 'add' : 'remove']('on'); });
+    }
+    adminGetSettings().then(function (st) { paintRet((st && st.retention_days) || 0); }).catch(function () {});
+    $$('.chip2').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var d = Number(b.getAttribute('data-ret'));
+        try { await adminSetRetention(d); paintRet(d); toast(d ? 'هيتمسح بعد ' + d + ' يوم' : 'المسح التلقائي متوقف'); }
+        catch (e) { toast('الحفظ فشل', true); console.error(e); }
+      });
+    });
+    var rr = $('#retRun');
+    if (rr) rr.addEventListener('click', async function () {
+      this.disabled = true;
+      try { var r = await adminCleanup(); toast(r && r.deleted ? 'اتمسح ' + r.deleted + ' رسالة' : 'مفيش حاجة قديمة تتمسح'); }
+      catch (e) { toast('المسح فشل', true); console.error(e); }
+      this.disabled = false;
+    });
     var sv = $('#okeySave');
     if (sv) sv.addEventListener('click', async function () {
       var k = ($('#okey') || {}).value || '';
@@ -1327,8 +1410,7 @@
     var sub = '<button class="tb-btn" id="back" style="width:28px;height:28px;min-height:28px;background:transparent;border:0;padding:0">' + ICON.back + '</button>' +
       '<b>' + esc(A.branchName || '') + '</b><span class="grow"></span>' +
       '<span class="lbl">' + cnt(items.length) + '</span>';
-    app.innerHTML = VCSS + topbarHTML(sub, '<button class="tb-btn" id="calcT" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
-      '<button class="tb-btn" id="refreshT" aria-label="تحديث">' + ICON.refresh + '</button>') +
+    app.innerHTML = VCSS + topbarHTML(sub, '<button class="tb-btn" id="refreshT" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (A.loading ? '<div class="skel"></div><div class="skel"></div>' : threadHTML(A.messages, true)) +
       '</div>' +
@@ -1366,7 +1448,6 @@
       var p = b.getAttribute('data-photo');
       if (p) b.addEventListener('click', function (e) { if (e.target.tagName !== 'BUTTON') openPhoto(p); });
     });
-    var ct = $('#calcT'); if (ct) ct.addEventListener('click', openCalc);
     var txt = $('#txt'), snd = $('#sendT');
     txt.addEventListener('input', function () { snd.disabled = !txt.value.trim(); });
     txt.addEventListener('keydown', function (e) { if (e.key === 'Enter' && txt.value.trim()) sendReply(); });
