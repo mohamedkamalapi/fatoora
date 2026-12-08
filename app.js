@@ -818,7 +818,7 @@
   }
 
   /* ================= admin ================= */
-  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null };
+  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null, lastAdded: null };
 
   function startAdmin() {
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
@@ -958,7 +958,8 @@
       '<div class="cardbox"><div class="cardhd">إضافة فرع</div>' +
         '<div class="field"><label>اسم الفرع</label><input class="inp" id="nbname" placeholder="مثال: فرع المعادي ٣" value="' + esc(A.newName || '') + '"></div>' +
         '<button class="btn btn-primary btn-block" id="nbadd">إضافة الفرع</button>' +
-        '<div id="nbout"></div>' +
+        '<div id="nbout">' + (A.lastAdded ? '<div class="linkbox">' + esc(branchLink(A.lastAdded.token)) + '</div>' +
+          '<button class="btn btn-sm btn-block" id="nbcopy" style="margin-top:8px">نسخ لينك ' + esc(A.lastAdded.name) + '</button>' : '') + '</div>' +
       '</div>' +
       '<div class="cardbox"><div class="cardhd">مستخدمين</div><div id="users">' + (rows || '<div class="pv" style="font-size:12px;color:#9aa1b0">مفيش فروع لسه</div>') + '</div></div>' +
       '<div class="cardbox"><div class="cardhd">مفتاح OpenAI</div>' +
@@ -990,7 +991,7 @@
       this.disabled = true; this.textContent = '…';
       try {
         var d = await adminAddBranch(nm);
-        A.newName = '';
+        A.newName = ''; A.lastAdded = { name: nm, token: d.token };
         $('#nbout').innerHTML = '<div class="linkbox">' + esc(branchLink(d.token)) + '</div>' +
           '<button class="btn btn-sm btn-block" id="nbcopy" style="margin-top:8px">نسخ اللينك</button>';
         var c = $('#nbcopy');
@@ -1000,6 +1001,8 @@
       } catch (e) { toast('الإضافة فشلت', true); console.error(e); }
       this.disabled = false; this.textContent = 'إضافة الفرع';
     });
+    var nc = $('#nbcopy');
+    if (nc && A.lastAdded) nc.addEventListener('click', function () { copyText(branchLink(A.lastAdded.token)); });
     $$('.cp').forEach(function (b) {
       b.addEventListener('click', function () { copyText(branchLink(b.getAttribute('data-t'))); });
     });
