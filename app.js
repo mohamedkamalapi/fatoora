@@ -610,7 +610,7 @@
           (m.received !== false ? 'وصل' : 'مش مستلم') + '</button></div>' : itemFieldsHTML(m));
     } else if (m.kind === 'invoice') {
       inner = (m.photo_path ? '<img class="ph tall" data-img="' + esc(m.photo_path) + '" alt="">' : '') +
-        '<div class="att"><div><div class="nm">فاتورة المورد</div><div class="bcode">' + timeOf(m.created_at) + '</div></div>' +
+        '<div class="att"><div><div class="nm">فاتورة المورد · #' + invCode(m.id) + '</div><div class="bcode">' + timeOf(m.created_at) + '</div></div>' +
         (isAdmin ? '' : '<span style="margin-inline-start:auto">' + (m.status === 'sent' ? '<span class="pill matched">خلصت</span>' : statusPill(m.status)) + '</span>') + '</div>' +
         (isAdmin ? '<div class="seg" data-inv="' + esc(m.id) + '">' +
           ['new', 'matched', 'sent'].map(function (k) {
@@ -1043,8 +1043,6 @@
       '</div>';
   }
 
-  var TAX_FREE = ['بسكوت', 'كيك', 'كوكيز'];
-  function isTaxFree(cat) { return TAX_FREE.indexOf(String(cat || '').trim()) > -1; }
   function money2(n) { var v = Number(n || 0); return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
   async function accInvoices() { if (DEMO) return []; return rpc('admin_invoices', { p_token: A.token || null }); }
@@ -1064,18 +1062,17 @@
   }
 
   function accSubtabsHTML() {
-    var tabs = [['inv', 'فواتير الموردين'], ['new', 'أصناف جديدة'], ['vat', 'ضريبة ١٤٪'], ['novat', 'بدون ١٤٪']];
+    var tabs = [['inv', 'فواتير الموردين'], ['new', 'أصناف جديدة']];
     return '<div class="subtabs">' + tabs.map(function (t) {
       return '<button class="subtab' + (A.accTab === t[0] ? ' on' : '') + '" data-acc="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div>';
   }
 
   function accItems() {
-    var items = A.newItems || [];
-    if (A.accTab === 'vat') items = items.filter(function (i) { return !isTaxFree(i.category); });
-    if (A.accTab === 'novat') items = items.filter(function (i) { return isTaxFree(i.category); });
-    return items;
+    return A.newItems || [];
   }
+
+  function invCode(id) { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
 
   function invoicesHTML() {
     if (!A.invoices.length) return '<div class="cardbox"><div class="cardhd">مفيش فواتير لسه</div><div class="pv" style="font-size:12px;color:#9aa1b0">أول ما تتسجل فاتورة مورد هتظهر هنا بالصافي والمرتجع</div></div>';
@@ -1096,18 +1093,14 @@
     var head = '<div class="accbar"><span class="lbl">' + items.length + ' صنف</span><span style="flex:1"></span>' +
       '<button class="btn btn-sm" id="accXls">Excel</button></div>';
     if (!items.length) return head + '<div class="cardbox"><div class="cardhd">مفيش أصناف هنا</div><div class="pv" style="font-size:12px;color:#9aa1b0">أي صنف جديد يدخل من فرع بكود مش متعرّف عليه هيظهر هنا</div></div>';
-    var cats = ['', 'بسكوت', 'كيك', 'كوكيز', 'أخرى'];
     return head + items.map(function (i) {
+      var d = i.inv_at || i.item_date || i.created_at;
       return '<div class="invcard">' +
         '<div class="invh"><b dir="ltr" style="font-family:monospace">' + esc(i.barcode || '') + '</b>' +
-        '<span class="pill ' + (isTaxFree(i.category) ? 'new' : 'matched') + '">' + (isTaxFree(i.category) ? 'بدون ١٤٪' : '١٤٪') + '</span></div>' +
+        '<span class="pill ' + (i.inv_code ? 'matched' : 'new') + '">' + (i.inv_code ? 'فاتورة #' + esc(i.inv_code) : 'من غير فاتورة') + '</span></div>' +
         '<div class="invrow"><span>الفرع</span><b>' + esc(i.branch || '') + '</b></div>' +
         '<div class="invrow"><span>الكمية × السعر</span><b>' + (i.qty || 0) + ' × ' + money2(i.price) + '</b></div>' +
-        '<div class="invrow"><span>من فاتورة</span><b>' + esc(String(i.created_at || '').slice(0, 10)) + '</b></div>' +
-        '<div class="invrow"><span>التصنيف</span>' +
-          '<select class="inp sel" data-cat="' + esc(i.barcode) + '">' + cats.map(function (c) {
-            return '<option value="' + c + '"' + ((i.category || '') === c ? ' selected' : '') + '>' + (c || 'اختار') + '</option>';
-          }).join('') + '</select></div>' +
+        '<div class="invrow"><span>تاريخ الفاتورة</span><b>' + esc(String(d || '').slice(0, 10)) + '</b></div>' +
         '<button class="btn btn-sm btn-block" data-done="' + esc(i.barcode) + '" style="margin-top:8px">تم التعريف على منصة الضرايب</button>' +
         '</div>';
     }).join('');
@@ -1122,12 +1115,13 @@
   function accExport() {
     var items = accItems();
     if (!items.length) { toast('مفيش أصناف', true); return; }
-    var head = ['الباركود', 'الصنف', 'التصنيف', 'الضريبة', 'الفرع', 'الكمية', 'السعر', 'الإجمالي', 'من فاتورة'];
+    var head = ['الباركود', 'الصنف', 'كود الفاتورة', 'الفرع', 'الكمية', 'السعر', 'الإجمالي', 'التاريخ'];
     var lines = [head.map(function (h) { return '"' + h + '"'; }).join(',')];
     items.forEach(function (i) {
-      lines.push(['"' + (i.barcode || '') + '"', '"' + (i.item_name || '') + '"', '"' + (i.category || '') + '"',
-        '"' + (isTaxFree(i.category) ? 'بدون ١٤٪' : '١٤٪') + '"', '"' + (i.branch || '') + '"',
-        i.qty || 0, i.price || 0, (i.qty || 0) * (i.price || 0), '"' + String(i.created_at || '').slice(0, 10) + '"'].join(','));
+      lines.push(['"' + (i.barcode || '') + '"', '"' + (i.item_name || '') + '"', '"' + (i.inv_code || '') + '"',
+        '"' + (i.branch || '') + '"',
+        i.qty || 0, i.price || 0, (i.qty || 0) * (i.price || 0),
+        '"' + String(i.inv_at || i.item_date || i.created_at || '').slice(0, 10) + '"'].join(','));
     });
     var csv = '\ufeff' + lines.join('\r\n');
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -1148,12 +1142,6 @@
       });
     });
     var x = $('#accXls'); if (x) x.addEventListener('click', accExport);
-    $$('.sel[data-cat]').forEach(function (sel) {
-      sel.addEventListener('change', async function () {
-        try { await itemSet(sel.getAttribute('data-cat'), null, sel.value || null, null); toast('التصنيف اتحفظ'); loadAcc(); }
-        catch (e) { toast('الحفظ فشل', true); console.error(e); }
-      });
-    });
     $$('[data-done]').forEach(function (b) {
       b.addEventListener('click', async function () {
         this.disabled = true;
