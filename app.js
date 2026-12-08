@@ -510,6 +510,12 @@
 
   function openCalc() {
     closeCalc();
+    if (!document.getElementById('vcss')) {
+      var st = document.createElement('style');
+      st.id = 'vcss';
+      st.innerHTML = VCSS.replace(/^<style>/, '').replace(/<\/style>$/, '');
+      document.head.appendChild(st);
+    }
     var keys = [
       ['C', 'fn'], ['⌫', 'fn'], ['÷', 'op'], ['×', 'op'],
       ['7', ''], ['8', ''], ['9', ''], ['−', 'op'],
@@ -1145,7 +1151,7 @@
     var sub = '<button class="tb-btn" id="back" style="width:28px;height:28px;min-height:28px;background:transparent;border:0;padding:0">' + ICON.back + '</button>' +
       '<b>' + esc(A.branchName || '') + '</b><span class="grow"></span>' +
       '<span class="lbl">' + cnt(items.length) + '</span>';
-    app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="calcT" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
+    app.innerHTML = VCSS + topbarHTML(sub, '<button class="tb-btn" id="calcT" aria-label="آلة حاسبة">' + ICON.calc + '</button>' +
       '<button class="tb-btn" id="refreshT" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (A.loading ? '<div class="skel"></div><div class="skel"></div>' : threadHTML(A.messages, true)) +
