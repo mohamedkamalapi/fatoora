@@ -59,6 +59,7 @@
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>',
     mic: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
     stop: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
+    receipt: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',
     chart: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
     calc: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.9H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 17 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1A1.7 1.7 0 0 0 23 11a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
@@ -325,6 +326,19 @@
     '.calc-g button.fn{color:#B42318;background:#FFF6F5;border-color:#F7E2DF}' +
     '.calc-g button.zero{grid-column:span 2}' +
     '.calc-acts{display:flex;gap:8px;margin-top:10px;direction:rtl}' +
+    '.subtabs{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;-webkit-overflow-scrolling:touch}' +
+    '.subtab{flex:0 0 auto;border:1px solid #E4E7EC;background:#fff;color:#54607A;font:inherit;font-size:12px;padding:8px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}' +
+    '.subtab.on{background:#123262;border-color:#123262;color:#fff;font-weight:700}' +
+    '.invcard{background:#fff;border:1px solid #EDEFF3;border-radius:16px;padding:12px 14px;margin-bottom:10px}' +
+    '.invh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}' +
+    '.invh b{font-size:14px;color:#123262}' +
+    '.invrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#54607A;padding:3px 0}' +
+    '.invrow b{color:#1F2430;font-weight:600}' +
+    '.invrow.net{border-top:1px dashed #E4E7EC;margin-top:7px;padding-top:8px}' +
+    '.invrow.net span,.invrow.net b{color:#123262;font-weight:700;font-size:14px}' +
+    '.invrow .warn{color:#B26A00}' +
+    '.accbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}' +
+    '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
     '.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}' +
     '.stat{background:#fff;border:1px solid #EDEFF3;border-radius:16px;padding:14px}' +
     '.stat-v{font-size:26px;font-weight:700;color:#123262;line-height:1.15}' +
@@ -824,7 +838,7 @@
   }
 
   /* ================= admin ================= */
-  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null, lastAdded: null };
+  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null, lastAdded: null, accTab: 'inv', invoices: [], newItems: [], accLoading: false };
 
   function startAdmin() {
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
@@ -923,6 +937,7 @@
   function navHTML() {
     return '<nav class="nav">' +
       '<button id="tabChats" class="' + (A.tab === 'chats' ? 'on' : '') + '">' + ICON.chat + 'محادثات</button>' +
+      '<button id="tabAcc" class="' + (A.tab === 'acc' ? 'on' : '') + '">' + ICON.receipt + 'المحاسب</button>' +
       '<button id="tabRep" class="' + (A.tab === 'reports' ? 'on' : '') + '">' + ICON.chart + 'تقارير</button>' +
       '<button id="tabSet" class="' + (A.tab === 'settings' ? 'on' : '') + '">' + ICON.gear + 'إعدادات</button>' +
       '</nav>';
@@ -931,6 +946,7 @@
   function bindNav() {
     var a = $('#tabChats'); if (a) a.addEventListener('click', function () { A.tab = 'chats'; renderAdmin(); });
     var b = $('#tabRep'); if (b) b.addEventListener('click', function () { A.tab = 'reports'; renderAdmin(); loadStats(); });
+    var ac = $('#tabAcc'); if (ac) ac.addEventListener('click', function () { A.tab = 'acc'; renderAdmin(); loadAcc(); });
     var c = $('#tabSet'); if (c) c.addEventListener('click', function () { A.tab = 'settings'; renderAdmin(); });
   }
 
@@ -976,6 +992,126 @@
       '</div>' +
       '<button class="btn btn-block" id="repRefresh">تحديث الأرقام</button>' +
       '</div>';
+  }
+
+  var TAX_FREE = ['بسكوت', 'كيك', 'كوكيز'];
+  function isTaxFree(cat) { return TAX_FREE.indexOf(String(cat || '').trim()) > -1; }
+  function money2(n) { var v = Number(n || 0); return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  async function accInvoices() { if (DEMO) return []; return rpc('admin_invoices', { p_token: A.token || null }); }
+  async function accNewItems() { if (DEMO) return []; return rpc('admin_new_items', { p_token: A.token || null }); }
+  async function itemSet(barcode, name, category, registered) {
+    if (DEMO) return { ok: true };
+    return rpc('admin_item_set', { p_token: A.token || null, p_barcode: barcode, p_name: name, p_category: category, p_registered: registered });
+  }
+
+  async function loadAcc() {
+    A.accLoading = true; if (A.tab === 'acc') renderAdmin();
+    try {
+      if (A.accTab === 'inv') A.invoices = (await accInvoices()) || [];
+      else A.newItems = (await accNewItems()) || [];
+    } catch (e) { console.error(e); }
+    A.accLoading = false; if (A.tab === 'acc') renderAdmin();
+  }
+
+  function accSubtabsHTML() {
+    var tabs = [['inv', 'فواتير الموردين'], ['new', 'أصناف جديدة'], ['vat', 'ضريبة ١٤٪'], ['novat', 'بدون ١٤٪']];
+    return '<div class="subtabs">' + tabs.map(function (t) {
+      return '<button class="subtab' + (A.accTab === t[0] ? ' on' : '') + '" data-acc="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function accItems() {
+    var items = A.newItems || [];
+    if (A.accTab === 'vat') items = items.filter(function (i) { return !isTaxFree(i.category); });
+    if (A.accTab === 'novat') items = items.filter(function (i) { return isTaxFree(i.category); });
+    return items;
+  }
+
+  function invoicesHTML() {
+    if (!A.invoices.length) return '<div class="cardbox"><div class="cardhd">مفيش فواتير لسه</div><div class="pv" style="font-size:12px;color:#9aa1b0">أول ما تتسجل فاتورة مورد هتظهر هنا بالصافي والمرتجع</div></div>';
+    return A.invoices.map(function (v) {
+      return '<div class="invcard">' +
+        '<div class="invh"><b>' + esc(v.supplier) + '</b><span class="pill new">' + esc(String(v.inv_date || '').slice(0, 10)) + '</span></div>' +
+        '<div class="invrow"><span>رقم فاتورتنا</span><b>' + esc(v.our_no || '-') + '</b></div>' +
+        '<div class="invrow"><span>رقم فاتورة المورد</span><b>' + esc(v.supplier_no || '-') + '</b></div>' +
+        '<div class="invrow"><span>الإجمالي المستلم</span><b>' + money2(v.received_total) + '</b></div>' +
+        '<div class="invrow"><span>المرتجع' + (v.return_name ? ' · ' + esc(v.return_name) : '') + '</span><b class="warn">' + money2(v.return_value) + '</b></div>' +
+        '<div class="invrow net"><span>الصافي</span><b>' + money2(v.net) + '</b></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function newItemsHTML() {
+    var items = accItems();
+    var head = '<div class="accbar"><span class="lbl">' + items.length + ' صنف</span><span style="flex:1"></span>' +
+      '<button class="btn btn-sm" id="accXls">Excel</button></div>';
+    if (!items.length) return head + '<div class="cardbox"><div class="cardhd">مفيش أصناف هنا</div><div class="pv" style="font-size:12px;color:#9aa1b0">أي صنف جديد يدخل من فرع بكود مش متعرّف عليه هيظهر هنا</div></div>';
+    var cats = ['', 'بسكوت', 'كيك', 'كوكيز', 'أخرى'];
+    return head + items.map(function (i) {
+      return '<div class="invcard">' +
+        '<div class="invh"><b dir="ltr" style="font-family:monospace">' + esc(i.barcode || '') + '</b>' +
+        '<span class="pill ' + (isTaxFree(i.category) ? 'new' : 'matched') + '">' + (isTaxFree(i.category) ? 'بدون ١٤٪' : '١٤٪') + '</span></div>' +
+        '<div class="invrow"><span>الفرع</span><b>' + esc(i.branch || '') + '</b></div>' +
+        '<div class="invrow"><span>الكمية × السعر</span><b>' + (i.qty || 0) + ' × ' + money2(i.price) + '</b></div>' +
+        '<div class="invrow"><span>من فاتورة</span><b>' + esc(String(i.created_at || '').slice(0, 10)) + '</b></div>' +
+        '<div class="invrow"><span>التصنيف</span>' +
+          '<select class="inp sel" data-cat="' + esc(i.barcode) + '">' + cats.map(function (c) {
+            return '<option value="' + c + '"' + ((i.category || '') === c ? ' selected' : '') + '>' + (c || 'اختار') + '</option>';
+          }).join('') + '</select></div>' +
+        '<button class="btn btn-sm btn-block" data-done="' + esc(i.barcode) + '" style="margin-top:8px">تم التعريف على منصة الضرايب</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function accHTML() {
+    var body = A.accLoading ? '<div class="skel"></div><div class="skel"></div>'
+      : (A.accTab === 'inv' ? invoicesHTML() : newItemsHTML());
+    return '<div class="setpage">' + accSubtabsHTML() + body + '</div>';
+  }
+
+  function accExport() {
+    var items = accItems();
+    if (!items.length) { toast('مفيش أصناف', true); return; }
+    var head = ['الباركود', 'الصنف', 'التصنيف', 'الضريبة', 'الفرع', 'الكمية', 'السعر', 'الإجمالي', 'من فاتورة'];
+    var lines = [head.map(function (h) { return '"' + h + '"'; }).join(',')];
+    items.forEach(function (i) {
+      lines.push(['"' + (i.barcode || '') + '"', '"' + (i.item_name || '') + '"', '"' + (i.category || '') + '"',
+        '"' + (isTaxFree(i.category) ? 'بدون ١٤٪' : '١٤٪') + '"', '"' + (i.branch || '') + '"',
+        i.qty || 0, i.price || 0, (i.qty || 0) * (i.price || 0), '"' + String(i.created_at || '').slice(0, 10) + '"'].join(','));
+    });
+    var csv = '\ufeff' + lines.join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'أصناف-جديدة-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    toast('الملف نزل');
+  }
+
+  function bindAcc() {
+    $$('.subtab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-acc');
+        if (t === A.accTab) return;
+        A.accTab = t; renderAdmin(); loadAcc();
+      });
+    });
+    var x = $('#accXls'); if (x) x.addEventListener('click', accExport);
+    $$('.sel[data-cat]').forEach(function (sel) {
+      sel.addEventListener('change', async function () {
+        try { await itemSet(sel.getAttribute('data-cat'), null, sel.value || null, null); toast('التصنيف اتحفظ'); loadAcc(); }
+        catch (e) { toast('الحفظ فشل', true); console.error(e); }
+      });
+    });
+    $$('[data-done]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        this.disabled = true;
+        try { await itemSet(b.getAttribute('data-done'), null, null, true); toast('اتعلّم كمتعرّف'); loadAcc(); }
+        catch (e) { toast('التعديل فشل', true); console.error(e); this.disabled = false; }
+      });
+    });
   }
 
   function bindReports() {
@@ -1127,7 +1263,7 @@
       sub = '<b>كل الفروع</b><span class="grow"></span>' +
         (unread ? '<span class="lbl">' + unread + ' جديد</span>' : '<span class="lbl">' + A.threads.length + ' فروع</span>');
     }
-    var body = A.tab === 'settings' ? settingsHTML() : A.tab === 'reports' ? reportsHTML() :
+    var body = A.tab === 'settings' ? settingsHTML() : A.tab === 'reports' ? reportsHTML() : A.tab === 'acc' ? accHTML() :
       '<div class="list hasnav">' +
         '<div class="tools">' +
           '<button class="btn btn-sm" id="csv">Excel</button>' +
@@ -1137,7 +1273,7 @@
       '</div>';
     app.innerHTML = ADMINCSS + VCSS + topbarHTML(sub, '') + body + navHTML();
     bindNav();
-    if (A.tab === 'settings') bindSettings(); else if (A.tab === 'reports') bindReports(); else bindAdminList();
+    if (A.tab === 'settings') bindSettings(); else if (A.tab === 'reports') bindReports(); else if (A.tab === 'acc') bindAcc(); else bindAdminList();
   }
 
   function convsHTML() {
