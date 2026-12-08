@@ -1479,24 +1479,9 @@
     var q = new URLSearchParams(location.search);
     var token = q.get('b');
     var h = location.hash.replace(/^#/, '');
-    var qclaim = (q.get('claim') || '').trim();
-    var qdev = (q.get('dev') || '').trim();
-    if (h.indexOf('/admin') === 0 || qclaim || qdev) {
-      var parts = h.indexOf('/admin') === 0 ? h.split('/') : [];
-      var tk = qclaim || (parts[2] || '').trim();
-      if (qdev) {
-        store('fs.device', qdev);
-        A.token = qdev;
-        try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
-        startAdmin(); return;
-      }
+    if (h.indexOf('/admin') === 0) {
       A.token = load('fs.device') || '';
-      if (A.token) {
-        if (tk) { try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {} }
-        startAdmin(); return;
-      }
-      if (tk) { claimDevice(tk); return; }
-      renderClaim('');
+      startAdmin();
       return;
     }
     if (token) { startBranch(token); return; }
