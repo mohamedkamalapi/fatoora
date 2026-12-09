@@ -310,6 +310,7 @@
     '.rdot{width:9px;height:9px;border-radius:50%;background:#E5484D;animation:rp 1s infinite}' +
     '@keyframes rp{50%{opacity:.2}}' +
     '.cbtn.rec{background:#E5484D;border-color:#E5484D;color:#fff}' +
+    '.cbtn.clip{width:auto;padding:0 9px;gap:5px;font-size:10px;font-weight:600;white-space:nowrap}' +
     '.voice{min-width:180px}' +
     '.voice audio{width:100%;height:36px;display:block;margin-bottom:6px}' +
     '.vtxt{margin-top:7px;border-top:1px dashed #E4E7EC;padding-top:7px;line-height:1.5}' +
@@ -656,7 +657,7 @@
     return '<div class="invgroup">' +
       '<div class="invgh"><b>فاتورة #' + invCode(inv.id) + '</b>' +
         '<span class="lbl">' + (inv.supplier_no ? 'رقم المورد ' + esc(inv.supplier_no) : 'من غير رقم') + '</span>' +
-        '<span class="grow"></span><span class="lbl">' + cnt(kids.length) + ' صنف</span></div>' +
+        '<span class="grow"></span><span class="lbl">' + (kids.length ? cnt(kids.length) : 'لسه مفيش أصناف') + '</span></div>' +
       bubbleHTML(inv, true) +
       (kids.length ? '<div class="invkids">' + kids.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div>' : '') +
       '</div>';
@@ -739,7 +740,7 @@
       '<div class="composer"><div class="composer-in">' +
       '<button class="cbtn primary" id="cam" aria-label="صوّر الباركود">' + ICON.cam + '</button>' +
       '<button class="cbtn" id="mic" aria-label="رسالة صوتية">' + ICON.mic + '</button>' +
-      '<button class="cbtn" id="att" aria-label="فاتورة المورد">' + ICON.clip + '</button>' +
+      '<button class="cbtn clip" id="att" aria-label="فاتورة المورد">' + ICON.clip + '<span>فاتورة</span></button>' +
       '<input class="cin" id="txt" placeholder="اكتب رسالة…" autocomplete="off">' +
       '<button class="csend" id="sendT" disabled aria-label="إرسال">' + ICON.send + '</button>' +
       '</div></div>' +
