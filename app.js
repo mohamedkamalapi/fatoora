@@ -358,6 +358,10 @@
     '.invsep:before,.invsep:after{content:"";flex:1;height:1px;background:#DCE3EE}' +
     '.invsep b{font-size:12px;font-weight:700;color:#123262;white-space:nowrap}' +
     '.invsep .lbl{font-size:10.5px;color:#7A8296;white-space:nowrap}' +
+    '.invsep.done b{color:#0E7C3A}' +
+    '.invsep.done:before,.invsep.done:after{background:#CFE6D5}' +
+    '.closebar{padding:8px 12px;background:#F3F6EC;border-top:1px solid #E2EAD4}' +
+    '.closebar .btn{width:100%}' +
     '.invno{margin-top:8px}' +
     '.invno .inp{font-size:12px;padding:7px 9px}' +
     '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
@@ -625,7 +629,7 @@
     } else if (m.kind === 'invoice') {
       inner = (m.photo_path ? '<img class="ph tall" data-img="' + esc(m.photo_path) + '" alt="">' : '') +
         '<div class="att"><div><div class="nm">فاتورة المورد · #' + invCode(m.id) + '</div><div class="bcode">' + timeOf(m.created_at) + '</div></div>' +
-        (isAdmin ? '' : '<span style="margin-inline-start:auto">' + (m.status === 'sent' ? '<span class="pill matched">خلصت</span>' : statusPill(m.status)) + '</span>') + '</div>' +
+        (isAdmin ? '' : '<span style="margin-inline-start:auto">' + (m.closed_at ? '<span class="pill matched">مقفولة</span>' : (m.status === 'sent' ? '<span class="pill matched">خلصت</span>' : statusPill(m.status))) + '</span>') + '</div>' +
         (isAdmin ? '<div class="invno"><input class="inp" data-invno="' + esc(m.id) + '" placeholder="رقم فاتورة المورد" value="' + esc(m.supplier_no || '') + '" dir="ltr"></div>' +
           '<div class="seg" data-inv="' + esc(m.id) + '">' +
           ['new', 'matched', 'sent'].map(function (k) {
@@ -663,9 +667,11 @@
     return '<div class="invgroup">' +
       '<div class="invsep"><b>فاتورة #' + invCode(inv.id) + '</b>' +
         '<span class="lbl">' + (inv.supplier_no ? 'رقم المورد ' + esc(inv.supplier_no) : 'من غير رقم') + '</span>' +
-        '<span class="lbl">' + (kids.length ? cnt(kids.length) : 'لسه مفيش أصناف') + '</span></div>' +
+        '<span class="lbl">' + (kids.length ? cnt(kids.length) : 'لسه مفيش أصناف') + '</span>' +
+        (inv.closed_at ? '<span class="lbl">· مقفولة ✓</span>' : '') + '</div>' +
       bubbleHTML(inv, true) +
       (kids.length ? '<div class="invkids">' + kids.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div>' : '') +
+      (inv.closed_at ? closeSepHTML(inv) : '') +
       '</div>';
   }
 
@@ -695,23 +701,48 @@
       '<span class="lbl">الأصناف اللي تحتها بتتبعها</span></div>';
   }
 
+  function closeSepHTML(inv) {
+    return '<div class="invsep done"><b>تمت فاتورة #' + invCode(inv.id) + '</b>' +
+      '<span class="lbl">اتقفلت</span></div>';
+  }
+
+  function looseSepHTML() {
+    return '<div class="invsep"><b>أصناف من غير فاتورة</b><span class="lbl">مش مربوطة بفاتورة</span></div>';
+  }
+
+  function closeBarHTML() {
+    var open = null;
+    B.messages.forEach(function (m) { if (m.kind === 'invoice' && !m.closed_at) open = m; });
+    if (!open) return '';
+    var has = B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === open.id; });
+    if (!has) return '';
+    return '<div class="closebar"><button class="btn btn-primary" id="doneInv" data-inv="' + esc(open.id) + '">تم الفاتورة #' + invCode(open.id) + '</button></div>';
+  }
+
   function threadHTML(messages, isAdmin) {
     if (!messages.length) {
       return '<div class="empty"><div class="ic">' +
         '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>' +
         '</div><b>لسه مفيش حاجة</b><span>صوّر باركود أي صنف مش على السيستم وابعته</span></div>';
     }
-    var out = '', lastDay = '', seenInv = false, looseMarked = false;
-    messages.forEach(function (m) {
+    var out = '', lastDay = '', curKey = '', byInv = {};
+    messages.forEach(function (m) { if (m.kind === 'invoice') byInv[m.id] = m; });
+    messages.forEach(function (m, i) {
       var d = dayOf(m.created_at);
       if (d !== lastDay) { out += '<div class="day">' + (sameDay(m.created_at, Date.now()) ? 'النهاردة' : d) + '</div>'; lastDay = d; }
       if (m.kind === 'invoice') {
-        out += invSepHTML(m); seenInv = true;
-      } else if (m.kind === 'item' && !seenInv && !looseMarked) {
-        out += '<div class="invsep"><b>أصناف من غير فاتورة</b><span class="lbl">مش مربوطة بفاتورة</span></div>';
-        looseMarked = true;
+        out += invSepHTML(m); curKey = m.id;
+      } else if (m.kind === 'item') {
+        var k = m.invoice_id || 'loose';
+        if (k === 'loose' && curKey !== 'loose') { out += looseSepHTML(); }
+        curKey = k;
       }
       out += bubbleHTML(m, isAdmin);
+      if (m.kind === 'item') {
+        var inv = byInv[m.invoice_id], nxt = messages[i + 1];
+        var sameGroup = nxt && nxt.kind === 'item' && nxt.invoice_id === m.invoice_id;
+        if (inv && inv.closed_at && !sameGroup) out += closeSepHTML(inv);
+      }
     });
     return out;
   }
@@ -773,7 +804,7 @@
       '<button class="tb-btn" id="refresh" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
         (B.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : threadHTML(B.messages, false)) +
-      '</div>' + composerHTML();
+      '</div>' + (B.loading ? '' : closeBarHTML()) + composerHTML();
     paintImages(app);
     bindBranch();
     scrollBottom(B.lastCount !== B.messages.length);
@@ -821,6 +852,12 @@
 
   function bindBranch() {
     var rf = $('#refresh'); if (rf) rf.addEventListener('click', refreshBranch);
+    var di = $('#doneInv');
+    if (di) di.addEventListener('click', async function () {
+      di.disabled = true; di.textContent = 'بنقفل الفاتورة…';
+      try { await closeInvoice(B.token, di.getAttribute('data-inv')); await refreshBranch(); toast('الفاتورة اتقفلت'); }
+      catch (e) { di.disabled = false; di.textContent = 'تم الفاتورة'; toast('مقدرتش أقفل الفاتورة', true); console.error(e); }
+    });
     var cam = $('#cam'); if (cam) cam.addEventListener('click', function () { $('#camInput').click(); });
     var mic = $('#mic'); if (mic) mic.addEventListener('click', micTap);
     var rc = $('#recCancel'); if (rc) rc.addEventListener('click', cancelRec);
@@ -865,6 +902,15 @@
     txt.value = ''; $('#sendT').disabled = true;
     try { await sendBranchMessage(B.token, { kind: 'text', note: v }); await refreshBranch(); }
     catch (e) { toast('الإرسال فشل، جرّب تاني', true); console.error(e); }
+  }
+
+  async function closeInvoice(token, id) {
+    if (DEMO) {
+      var db = demoDB();
+      db.messages.forEach(function (m) { if (m.id === id) m.closed_at = new Date().toISOString(); });
+      saveDB(db); return { ok: true };
+    }
+    return rpc('branch_close_invoice', { p_token: token, p_message_id: id });
   }
 
   async function sendInvoice(file) {
