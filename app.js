@@ -352,6 +352,7 @@
     '.invgh{display:flex;align-items:center;gap:8px;padding:2px 4px 8px;font-size:13px;color:#123262}' +
     '.invgh .lbl{font-size:11px;color:#7A8296;font-weight:400}' +
     '.invkids{padding-inline-start:8px;border-inline-start:3px solid #DCE3EE;margin-top:6px}' +
+    '.invgroup .bub{max-width:100%}' +
     '.invno{margin-top:8px}' +
     '.invno .inp{font-size:12px;padding:7px 9px}' +
     '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
