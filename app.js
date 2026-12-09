@@ -63,6 +63,8 @@
     chart: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
     calc: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.9H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 17 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1A1.7 1.7 0 0 0 23 11a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+,
+    cal: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 2.5V6M16 2.5V6M3 10h18"/></svg>'
   };
 
   /* ================= data layer ================= */
@@ -310,7 +312,23 @@
     '.rdot{width:9px;height:9px;border-radius:50%;background:#E5484D;animation:rp 1s infinite}' +
     '@keyframes rp{50%{opacity:.2}}' +
     '.cbtn.rec{background:#E5484D;border-color:#E5484D;color:#fff}' +
-    '.cbtn.clip{width:auto;padding:0 9px;gap:5px;font-size:10px;font-weight:600;white-space:nowrap}' +
+    '.cbtn.clip{width:auto;padding:0 7px;gap:4px;font-size:9.5px;font-weight:600;white-space:nowrap}' +
+    '.chint{font-size:11.5px;color:#123262;text-align:center;line-height:1.65;padding:2px 4px}' +
+    '.chint b{font-weight:700}' +
+    '.dp-bg{position:fixed;inset:0;background:#fff;z-index:80;overflow-y:auto;-webkit-overflow-scrolling:touch}' +
+    '.dp{max-width:520px;margin:0 auto;padding:14px 14px 28px}' +
+    '.dp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}' +
+    '.dp-h b{font-size:15px;color:#123262}' +
+    '.dp-m{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px}' +
+    '.dp-m b{font-size:14px;color:#123262}' +
+    '.dp-m button{width:36px;height:36px;border-radius:10px;border:1px solid #E4E7EC;background:#fff;font-size:18px;line-height:1;color:#123262}' +
+    '.dp-w,.dp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}' +
+    '.dp-w span{font-size:10.5px;color:#7A8296;text-align:center;padding:4px 0}' +
+    '.dp-g button{aspect-ratio:1;border:0;border-radius:10px;background:#F6F8FB;color:#1F2430;font:inherit;font-size:13px}' +
+    '.dp-g button.sel{background:#123262;color:#fff;font-weight:700}' +
+    '.dp-g button.td{outline:1.5px solid #0E7C3A;outline-offset:-2px}' +
+    '.dp-g .em{visibility:hidden}' +
+    '.dp .btn-block{margin-top:14px}' +
     '.voice{min-width:180px}' +
     '.voice audio{width:100%;height:36px;display:block;margin-bottom:6px}' +
     '.vtxt{margin-top:7px;border-top:1px dashed #E4E7EC;padding-top:7px;line-height:1.5}' +
@@ -650,6 +668,101 @@
     }
     return '<div class="row ' + side + '"><div class="bub" data-photo="' + esc(m.photo_path || '') + '">' + inner + '</div></div>';
   }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isoToday() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function fmtDateAr(iso) {
+    if (!iso) return '';
+    var p = String(iso).slice(0, 10).split('-');
+    if (p.length !== 3) return '';
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+  function parseDateTxt(t) {
+    t = String(t || '').trim();
+    if (!t) return null;
+    var m, d, mo, y;
+    if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = t.match(/^(\d{1,2})\s*[\/\-\.]\s*(\d{1,2})\s*[\/\-\.]\s*(\d{2,4})$/))) {
+      d = +m[1]; mo = +m[2]; y = +m[3];
+      if (y < 100) y += 2000;
+      if (mo > 12 && d <= 12) { var tmp = d; d = mo; mo = tmp; }
+    } else return null;
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2000 && y <= 2100)) return null;
+    var dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return y + '-' + pad2(mo) + '-' + pad2(d);
+  }
+  function saveItemField(inp) {
+    var id = inp.getAttribute('data-m'), f = inp.getAttribute('data-f');
+    var body = { p_token: B.token, p_message_id: id };
+    if (f === 'qty') body.p_qty = inp.value === '' ? null : num(inp.value);
+    if (f === 'price') body.p_price = inp.value === '' ? null : num(inp.value);
+    if (f === 'date') {
+      var iso = parseDateTxt(inp.value);
+      if (inp.value.trim() && !iso) {
+        toast('التاريخ مش مفهوم، اكتبه زي 12/09/2026', true);
+        inp.value = fmtDateAr(inp.getAttribute('data-iso') || '');
+        return;
+      }
+      inp.setAttribute('data-iso', iso || '');
+      inp.value = fmtDateAr(iso || '');
+      body.p_item_date = iso;
+    }
+    rpc('branch_item_update', body).then(function () { toast('اتحفظ'); }).catch(function (e) { toast('الحفظ فشل', true); console.error(e); });
+  }
+  function openDatePicker(inp) {
+    var cur = inp.getAttribute('data-iso') || isoToday();
+    var d0 = new Date(cur + 'T00:00:00');
+    var vy = d0.getFullYear(), vm = d0.getMonth(), sel = cur;
+    var wrap = document.createElement('div');
+    wrap.className = 'dp-bg';
+    var DAYS = ['السبت', 'الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة'];
+    var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    wrap.innerHTML = '<div class="dp">' +
+      '<div class="dp-h"><b>تاريخ الصنف</b><button class="btn btn-sm btn-ghost" id="dpx">إلغاء</button></div>' +
+      '<div class="field"><label>أو اكتب التاريخ</label><input class="inp" id="dpTxt" inputmode="numeric" autocomplete="off" placeholder="يوم/شهر/سنة" value="' + fmtDateAr(sel) + '"></div>' +
+      '<div class="dp-m"><button id="dpNext" aria-label="الشهر اللي جاي">\u2039</button><b id="dpTitle"></b><button id="dpPrev" aria-label="الشهر اللي فات">\u203a</button></div>' +
+      '<div class="dp-w">' + DAYS.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
+      '<div class="dp-g" id="dpGrid"></div>' +
+      '<button class="btn btn-block" id="dpToday">النهاردة</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    var grid = wrap.querySelector('#dpGrid'), title = wrap.querySelector('#dpTitle');
+    function draw() {
+      title.textContent = MON[vm] + ' ' + vy;
+      var off = (new Date(vy, vm, 1).getDay() + 1) % 7;
+      var days = new Date(vy, vm + 1, 0).getDate();
+      var h = '', i, d, iso;
+      for (i = 0; i < off; i++) h += '<button class="em" tabindex="-1"></button>';
+      for (d = 1; d <= days; d++) {
+        iso = vy + '-' + pad2(vm + 1) + '-' + pad2(d);
+        h += '<button data-d="' + iso + '" class="' + (iso === sel ? 'sel' : '') + (iso === isoToday() ? ' td' : '') + '">' + d + '</button>';
+      }
+      grid.innerHTML = h;
+    }
+    function close() { wrap.remove(); }
+    function apply(iso) {
+      inp.value = fmtDateAr(iso);
+      inp.setAttribute('data-iso', iso);
+      saveItemField(inp);
+      close();
+    }
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    wrap.querySelector('#dpx').addEventListener('click', close);
+    wrap.querySelector('#dpPrev').addEventListener('click', function () { vm--; if (vm < 0) { vm = 11; vy--; } draw(); });
+    wrap.querySelector('#dpNext').addEventListener('click', function () { vm++; if (vm > 11) { vm = 0; vy++; } draw(); });
+    wrap.querySelector('#dpToday').addEventListener('click', function () { apply(isoToday()); });
+    grid.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-d]') : null;
+      if (b) apply(b.getAttribute('data-d'));
+    });
+    var tx = wrap.querySelector('#dpTxt');
+    tx.addEventListener('change', function () {
+      var iso = parseDateTxt(tx.value);
+      if (!iso) { toast('التاريخ مش مفهوم، اكتبه زي 12/09/2026', true); return; }
+      apply(iso);
+    });
+    draw();
+  }
   function itemFieldsHTML(m) {
     var d = m.item_date ? String(m.item_date).slice(0, 10) : '';
     var id = esc(m.id);
@@ -661,7 +774,8 @@
         '<input class="ifin" inputmode="decimal" data-f="price" data-m="' + id + '" value="' + (m.price == null ? '' : m.price) + '" placeholder="0.00">' +
         '<button class="icalc" data-calc="price" data-m="' + id + '" aria-label="حاسبة">=</button></div>' +
       '<div class="ifrow"><span>التاريخ</span>' +
-        '<input class="ifin" type="date" data-f="date" data-m="' + id + '" value="' + d + '"></div>' +
+        '<input class="ifin" type="text" inputmode="numeric" autocomplete="off" data-f="date" data-m="' + id + '" data-iso="' + d + '" value="' + fmtDateAr(d) + '" placeholder="يوم/شهر/سنة">' +
+        '<button class="icalc" data-datepick="' + id + '" aria-label="اختار التاريخ">' + ICON.cal + '</button></div>' +
       '</div>';
   }
 
@@ -678,11 +792,12 @@
   }
 
   function threadGroupedHTML(messages) {
-    var byInv = {}, loose = [], out = '';
+    var byInv = {}, loose = [], looseDone = [], out = '';
     messages.forEach(function (m) { if (m.kind === 'invoice') byInv[m.id] = []; });
     messages.forEach(function (m) {
       if (m.kind === 'item') {
         if (m.invoice_id && byInv[m.invoice_id]) byInv[m.invoice_id].push(m);
+        else if (m.closed_at) looseDone.push(m);
         else loose.push(m);
       }
     });
@@ -694,6 +809,10 @@
     if (loose.length) {
       out += '<div class="invgroup noloose"><div class="invsep"><b>أصناف من غير فاتورة</b><span class="lbl">' + cnt(loose.length) + '</span></div>' +
         '<div class="invkids">' + loose.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div></div>';
+    }
+    if (looseDone.length) {
+      out += '<div class="invgroup noloose"><div class="invsep done"><b>تمت الفاتورة</b><span class="lbl">أصناف من غير فاتورة · اتقفلت</span></div>' +
+        '<div class="invkids">' + looseDone.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div></div>';
     }
     return out;
   }
@@ -715,12 +834,25 @@
   function closeBarHTML() {
     var open = null;
     B.messages.forEach(function (m) { if (m.kind === 'invoice') open = m; });
-    if (!open || open.closed_at) return '';
-    var has = B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === open.id; });
-    if (!has) return '';
-    return '<div class="closebar"><div class="closebar-in">' +
-      '<button class="btn btn-primary" id="doneInv" data-inv="' + esc(open.id) + '">تم الفاتورة #' + invCode(open.id) + '</button>' +
-      '</div></div>';
+    var openInv = open && !open.closed_at ? open : null;
+    if (openInv) {
+      var has = B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === openInv.id; });
+      if (!has) {
+        return '<div class="closebar hint"><div class="closebar-in"><div class="chint">' +
+          'صوّر <b>أصناف الفاتورة #' + invCode(openInv.id) + '</b> من زرار الكاميرا — أول ما ينزل صنف هيظهرلك زرار <b>تم الفاتورة</b>' +
+          '</div></div></div>';
+      }
+      return '<div class="closebar"><div class="closebar-in">' +
+        '<button class="btn btn-primary" id="doneInv" data-inv="' + esc(openInv.id) + '">تم الفاتورة #' + invCode(openInv.id) + '</button>' +
+        '</div></div>';
+    }
+    var looseOpen = B.messages.filter(function (m) { return m.kind === 'item' && !m.invoice_id && !m.closed_at; });
+    if (looseOpen.length) {
+      return '<div class="closebar"><div class="closebar-in">' +
+        '<button class="btn btn-primary" id="doneInv" data-inv="">تم الفاتورة · ' + cnt(looseOpen.length) + '</button>' +
+        '</div></div>';
+    }
+    return '';
   }
 
   function threadHTML(messages, isAdmin) {
@@ -792,7 +924,7 @@
       '<div class="composer"><div class="composer-in">' +
       '<button class="cbtn primary" id="cam" aria-label="صوّر الباركود">' + ICON.cam + '</button>' +
       '<button class="cbtn" id="mic" aria-label="رسالة صوتية">' + ICON.mic + '</button>' +
-      '<button class="cbtn clip" id="att" aria-label="فاتورة المورد">' + ICON.clip + '<span>فاتورة</span></button>' +
+      '<button class="cbtn clip" id="att" aria-label="فاتورة المورد">' + ICON.clip + '<span>أصل الفاتورة</span></button>' +
       '<input class="cin" id="txt" placeholder="اكتب رسالة…" autocomplete="off">' +
       '<button class="csend" id="sendT" disabled aria-label="إرسال">' + ICON.send + '</button>' +
       '</div></div>' +
@@ -859,8 +991,9 @@
     var rf = $('#refresh'); if (rf) rf.addEventListener('click', refreshBranch);
     var di = $('#doneInv');
     if (di) di.addEventListener('click', async function () {
+      var invId = di.getAttribute('data-inv') || null;
       di.disabled = true; di.textContent = 'بنقفل الفاتورة…';
-      try { await closeInvoice(B.token, di.getAttribute('data-inv')); await refreshBranch(); toast('الفاتورة اتقفلت'); }
+      try { await closeInvoice(B.token, invId); await refreshBranch(); toast('الفاتورة اتقفلت'); }
       catch (e) { di.disabled = false; di.textContent = 'تم الفاتورة'; toast('مقدرتش أقفل الفاتورة', true); console.error(e); }
     });
     var cam = $('#cam'); if (cam) cam.addEventListener('click', function () { $('#camInput').click(); });
@@ -868,13 +1001,12 @@
     var rc = $('#recCancel'); if (rc) rc.addEventListener('click', cancelRec);
     var rs = $('#recSend'); if (rs) rs.addEventListener('click', finishRec);
     $$('.ifin').forEach(function (inp) {
-      inp.addEventListener('change', function () {
-        var id = inp.getAttribute('data-m'), f = inp.getAttribute('data-f');
-        var body = { p_token: B.token, p_message_id: id };
-        if (f === 'qty') body.p_qty = inp.value === '' ? null : num(inp.value);
-        if (f === 'price') body.p_price = inp.value === '' ? null : num(inp.value);
-        if (f === 'date') body.p_item_date = inp.value || null;
-        rpc('branch_item_update', body).then(function () { toast('اتحفظ'); }).catch(function (e) { toast('الحفظ فشل', true); console.error(e); });
+      inp.addEventListener('change', function () { saveItemField(inp); });
+    });
+    $$('[data-datepick]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var inp = document.querySelector('.ifin[data-m="' + b.getAttribute('data-datepick') + '"][data-f="date"]');
+        if (inp) openDatePicker(inp);
       });
     });
     $$('.icalc').forEach(function (b) {
@@ -911,8 +1043,11 @@
 
   async function closeInvoice(token, id) {
     if (DEMO) {
-      var db = demoDB();
-      db.messages.forEach(function (m) { if (m.id === id) m.closed_at = new Date().toISOString(); });
+      var db = demoDB(), now = new Date().toISOString();
+      db.messages.forEach(function (m) {
+        if (id) { if (m.id === id) m.closed_at = now; }
+        else if (m.kind === 'item' && !m.invoice_id && !m.closed_at) m.closed_at = now;
+      });
       saveDB(db); return { ok: true };
     }
     return rpc('branch_close_invoice', { p_token: token, p_message_id: id });
