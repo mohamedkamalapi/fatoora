@@ -347,6 +347,12 @@
     '.chips{display:flex;gap:6px;flex-wrap:wrap}' +
     '.chip2{border:1px solid #E4E7EC;background:#fff;color:#54607A;font:inherit;font-size:12px;padding:7px 12px;border-radius:999px;cursor:pointer}' +
     '.chip2.on{background:#123262;border-color:#123262;color:#fff;font-weight:700}' +
+    '.invgroup{border:1px solid #E4E7EC;border-radius:14px;padding:8px;margin:10px 0;background:#FBFCFE}' +
+    '.invgh{display:flex;align-items:center;gap:8px;padding:2px 4px 8px;font-size:13px;color:#123262}' +
+    '.invgh .lbl{font-size:11px;color:#7A8296;font-weight:400}' +
+    '.invkids{padding-inline-start:8px;border-inline-start:3px solid #DCE3EE;margin-top:6px}' +
+    '.invno{margin-top:8px}' +
+    '.invno .inp{font-size:12px;padding:7px 9px}' +
     '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
     '.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}' +
     '.stat{background:#fff;border:1px solid #EDEFF3;border-radius:16px;padding:14px}' +
@@ -613,7 +619,8 @@
       inner = (m.photo_path ? '<img class="ph tall" data-img="' + esc(m.photo_path) + '" alt="">' : '') +
         '<div class="att"><div><div class="nm">فاتورة المورد · #' + invCode(m.id) + '</div><div class="bcode">' + timeOf(m.created_at) + '</div></div>' +
         (isAdmin ? '' : '<span style="margin-inline-start:auto">' + (m.status === 'sent' ? '<span class="pill matched">خلصت</span>' : statusPill(m.status)) + '</span>') + '</div>' +
-        (isAdmin ? '<div class="seg" data-inv="' + esc(m.id) + '">' +
+        (isAdmin ? '<div class="invno"><input class="inp" data-invno="' + esc(m.id) + '" placeholder="رقم فاتورة المورد" value="' + esc(m.supplier_no || '') + '" dir="ltr"></div>' +
+          '<div class="seg" data-inv="' + esc(m.id) + '">' +
           ['new', 'matched', 'sent'].map(function (k) {
             return '<button data-st="' + k + '" class="' + ((m.status || 'new') === k ? 'on' : '') + '">' +
               ({ new: 'جديد', matched: 'مطابق', sent: 'مرسل' })[k] + '</button>';
@@ -643,6 +650,37 @@
       '<div class="ifrow"><span>التاريخ</span>' +
         '<input class="ifin" type="date" data-f="date" data-m="' + id + '" value="' + d + '"></div>' +
       '</div>';
+  }
+
+  function invoiceBlockHTML(inv, kids) {
+    return '<div class="invgroup">' +
+      '<div class="invgh"><b>فاتورة #' + invCode(inv.id) + '</b>' +
+        '<span class="lbl">' + (inv.supplier_no ? 'رقم المورد ' + esc(inv.supplier_no) : 'من غير رقم') + '</span>' +
+        '<span class="grow"></span><span class="lbl">' + cnt(kids.length) + ' صنف</span></div>' +
+      bubbleHTML(inv, true) +
+      (kids.length ? '<div class="invkids">' + kids.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div>' : '') +
+      '</div>';
+  }
+
+  function threadGroupedHTML(messages) {
+    var byInv = {}, loose = [], out = '';
+    messages.forEach(function (m) { if (m.kind === 'invoice') byInv[m.id] = []; });
+    messages.forEach(function (m) {
+      if (m.kind === 'item') {
+        if (m.invoice_id && byInv[m.invoice_id]) byInv[m.invoice_id].push(m);
+        else loose.push(m);
+      }
+    });
+    messages.forEach(function (m) {
+      if (m.kind === 'invoice') out += invoiceBlockHTML(m, byInv[m.id] || []);
+      else if (m.kind === 'item') return;
+      else out += bubbleHTML(m, true);
+    });
+    if (loose.length) {
+      out += '<div class="invgroup noloose"><div class="invgh"><b>أصناف من غير فاتورة</b><span class="grow"></span><span class="lbl">' + cnt(loose.length) + '</span></div>' +
+        '<div class="invkids">' + loose.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div></div>';
+    }
+    return out;
   }
 
   function threadHTML(messages, isAdmin) {
@@ -826,12 +864,15 @@
     var wrap = document.createElement('div');
     wrap.className = 'sheet-bg';
     wrap.innerHTML = '<div class="sheet">' +
-      '<div class="sheet-h"><b>صنف جديد</b><button class="btn btn-sm btn-ghost" id="sx">إلغاء</button></div>' +
+      '<div class="sheet-h"><b>الصورة دي إيه؟</b><button class="btn btn-sm btn-ghost" id="sx">إلغاء</button></div>' +
       '<img class="sheet-img" src="' + url + '" alt="">' +
-      '<div class="field"><label>الباركود</label><input class="inp" id="sBarcode" inputmode="numeric" placeholder="لو مش مقروء اكتبه" dir="ltr"></div>' +
-      '<div class="two">' +
-        '<div class="field"><label>الكمية</label><input class="inp" id="sQty" inputmode="decimal" placeholder="0"></div>' +
-        '<div class="field"><label>السعر</label><input class="inp" id="sPrice" inputmode="decimal" placeholder="0.00"></div>' +
+      '<div class="seg" id="sMode"><button data-mode="item" class="on">صنف</button><button data-mode="invoice">دي فاتورة المورد</button></div>' +
+      '<div id="sFields">' +
+        '<div class="field"><label>الباركود</label><input class="inp" id="sBarcode" inputmode="numeric" placeholder="لو مش مقروء اكتبه" dir="ltr"></div>' +
+        '<div class="two">' +
+          '<div class="field"><label>الكمية</label><input class="inp" id="sQty" inputmode="decimal" placeholder="0"></div>' +
+          '<div class="field"><label>السعر</label><input class="inp" id="sPrice" inputmode="decimal" placeholder="0.00"></div>' +
+        '</div>' +
       '</div>' +
       '<button class="btn btn-primary btn-block" id="sSend">إرسال الصنف</button>' +
       '</div>';
@@ -839,14 +880,36 @@
     wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
     function close() { URL.revokeObjectURL(url); wrap.remove(); }
     $('#sx', wrap).addEventListener('click', close);
+    var mode = 'item';
+    $$('#sMode button', wrap).forEach(function (b) {
+      b.addEventListener('click', function () {
+        mode = b.getAttribute('data-mode');
+        $$('#sMode button', wrap).forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        $('#sFields', wrap).style.display = mode === 'item' ? '' : 'none';
+        $('#sSend', wrap).textContent = mode === 'item' ? 'إرسال الصنف' : 'إرسال الفاتورة';
+      });
+    });
     decodeFile(file).then(function (code) { if (code) { var f = $('#sBarcode', wrap); if (f && !f.value) { f.value = code; toast('الباركود اتقرأ'); } } });
     $('#sSend', wrap).addEventListener('click', async function () {
+      var btn = this;
+      if (mode === 'invoice') {
+        btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+        try {
+          var upi = await uploadPhoto(B.token, file);
+          await sendBranchMessage(B.token, { kind: 'invoice', photo_path: upi.path, file_name: upi.name });
+          close();
+          await refreshBranch();
+          toast('الفاتورة اتبعتت، الأصناف اللي جاية هتتعلق بيها');
+        } catch (e) { btn.disabled = false; btn.textContent = 'إرسال الفاتورة'; toast('الإرسال فشل، جرّب تاني', true); console.error(e); }
+        return;
+      }
       var bc = $('#sBarcode', wrap).value.trim();
       var q = $('#sQty', wrap).value.trim();
       var p = $('#sPrice', wrap).value.trim();
       if (!q) { toast('الكمية ناقصة', true); return; }
       if (!p) { toast('السعر ناقص', true); return; }
-      var btn = this; btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+      btn.disabled = true; btn.textContent = 'جاري الإرسال…';
       try {
         var up = await uploadPhoto(B.token, file);
         await sendBranchMessage(B.token, { kind: 'item', photo_path: up.path, file_name: up.name, barcode: bc, qty: num(q), price: num(p) });
@@ -1110,6 +1173,7 @@
         '<div class="invrow"><span>الفرع</span><b>' + esc(i.branch || '') + '</b></div>' +
         '<div class="invrow"><span>الكمية × السعر</span><b>' + (i.qty || 0) + ' × ' + money2(i.price) + '</b></div>' +
         '<div class="invrow"><span>تاريخ الفاتورة</span><b>' + esc(String(d || '').slice(0, 10)) + '</b></div>' +
+        '<div class="invrow"><span>رقم فاتورة المورد</span><b dir="ltr">' + (i.inv_supplier_no ? esc(i.inv_supplier_no) : '—') + '</b></div>' +
         '<button class="btn btn-sm btn-block" data-done="' + esc(i.barcode) + '" style="margin-top:8px">تم التعريف على منصة الضرايب</button>' +
         '</div>';
     }).join('');
@@ -1163,6 +1227,8 @@
   function bindReports() {
     var r = $('#repRefresh'); if (r) r.addEventListener('click', loadStats);
   }
+
+  async function adminSetInvoiceNo(id, no) { if (DEMO) return { ok: true }; return rpc('admin_set_invoice_no', { p_token: A.token || null, p_message_id: id, p_no: no }); }
 
   async function adminGetSettings() { if (DEMO) return { retention_days: 0 }; return rpc('admin_get_settings', { p_token: A.token || null }); }
   async function adminSetRetention(d) { if (DEMO) return { retention_days: d }; return rpc('admin_set_retention', { p_days: d, p_token: A.token || null }); }
@@ -1409,7 +1475,7 @@
       '<span class="lbl">' + cnt(items.length) + '</span>';
     app.innerHTML = VCSS + topbarHTML(sub, '<button class="tb-btn" id="refreshT" aria-label="تحديث">' + ICON.refresh + '</button>') +
       '<div class="thread" id="thread">' +
-        (A.loading ? '<div class="skel"></div><div class="skel"></div>' : threadHTML(A.messages, true)) +
+        (A.loading ? '<div class="skel"></div><div class="skel"></div>' : threadGroupedHTML(A.messages)) +
       '</div>' +
       '<div class="composer"><div class="composer-in">' +
         '<input class="cin" id="txt" placeholder="رد على الفرع…" autocomplete="off">' +
@@ -1428,6 +1494,12 @@
         b.textContent = to ? 'وصل' : 'مش مستلم';
         if (cur) cur.received = to;
         try { await adminPatch(id, { received: to }); } catch (e) { toast('التعديل فشل', true); console.error(e); }
+      });
+    });
+    $$('[data-invno]').forEach(function (inp) {
+      inp.addEventListener('change', async function () {
+        try { await adminSetInvoiceNo(inp.getAttribute('data-invno'), inp.value.trim()); toast('رقم الفاتورة اتحفظ'); openThread(A.branchId); }
+        catch (e) { toast('الحفظ فشل', true); console.error(e); }
       });
     });
     $$('[data-inv]').forEach(function (seg) {
