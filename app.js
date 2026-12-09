@@ -108,11 +108,12 @@
   }
 
   /* --- live http --- */
-  var session = load('fs.session');
+  var session = null;
+  try { localStorage.removeItem('fs.session'); } catch (e) {}
   function api(path, opts) {
     opts = opts || {};
     var headers = { apikey: KEY, 'Content-Type': 'application/json' };
-    headers.Authorization = 'Bearer ' + (session && session.access_token ? session.access_token : KEY);
+    if (KEY) headers.Authorization = 'Bearer ' + KEY;
     if (opts.headers) for (var k in opts.headers) headers[k] = opts.headers[k];
     return fetch(SB + path, { method: opts.method || 'GET', headers: headers, body: opts.body })
       .then(function (r) {
@@ -151,8 +152,8 @@
     $$('[data-img]', root).forEach(function (el) {
       fileUrl(el.getAttribute('data-img')).then(function (u) {
         if (!u) return;
-        if (session && session.access_token && !DEMO) {
-          fetch(u, { headers: { apikey: KEY, Authorization: 'Bearer ' + session.access_token } })
+        if (false) {
+          fetch(u, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } })
             .then(function (r) { return r.blob(); })
             .then(function (b) { el.src = URL.createObjectURL(b); })
             .catch(function () { el.src = u; });
@@ -917,6 +918,15 @@
     } catch (e) { renderClaim('مش قادر أجهز الجهاز، جرّب تاني.'); }
   }
 
+  function renderNoKey() {
+    app.innerHTML = '<div class="login"><div class="login-card">' +
+      '<div style="text-align:center;margin-bottom:14px"><img src="icon-192.png" style="width:54px;height:54px;border-radius:12px" alt="">' +
+      '<div style="font-weight:700;font-size:16px;margin-top:8px">فواتير صناع</div>' +
+      '<div style="font-size:12px;color:#7A8296">حساب الإدارة</div></div>' +
+      '<div style="font-size:13px;color:#1F2430;text-align:center;line-height:1.7">الصفحة دي للإدارة بس. افتح لينك الإدارة اللي معاك.</div>' +
+      '</div></div>';
+  }
+
   function renderClaim(msg) {
     app.innerHTML = '<div class="login"><div class="login-card">' +
       '<div style="text-align:center;margin-bottom:14px"><img src="icon-192.png" style="width:54px;height:54px;border-radius:12px" alt="">' +
@@ -1479,7 +1489,14 @@
     var token = q.get('b');
     var h = location.hash.replace(/^#/, '');
     if (h.indexOf('/admin') === 0) {
-      A.token = load('fs.device') || '';
+      var parts = h.split('/');
+      var k = (parts[2] || '').trim() || (q.get('k') || '').trim();
+      if (k) {
+        store('fs.akey', k);
+        try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
+      }
+      A.token = load('fs.akey') || '';
+      if (!A.token) { renderNoKey(); return; }
       startAdmin();
       return;
     }
