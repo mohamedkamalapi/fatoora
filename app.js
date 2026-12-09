@@ -360,8 +360,10 @@
     '.invsep .lbl{font-size:10.5px;color:#7A8296;white-space:nowrap}' +
     '.invsep.done b{color:#0E7C3A}' +
     '.invsep.done:before,.invsep.done:after{background:#CFE6D5}' +
-    '.closebar{padding:8px 12px;background:#F3F6EC;border-top:1px solid #E2EAD4}' +
+    '.closebar{position:fixed;left:0;right:0;bottom:calc(58px + var(--safe-b));z-index:39;padding:8px 12px;background:#F3F6EC;border-top:1px solid #E2EAD4}' +
+    '.closebar-in{max-width:720px;margin:0 auto}' +
     '.closebar .btn{width:100%}' +
+    '.thread.hasbar{padding-bottom:calc(164px + var(--safe-b))}' +
     '.invno{margin-top:8px}' +
     '.invno .inp{font-size:12px;padding:7px 9px}' +
     '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
@@ -716,7 +718,9 @@
     if (!open) return '';
     var has = B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === open.id; });
     if (!has) return '';
-    return '<div class="closebar"><button class="btn btn-primary" id="doneInv" data-inv="' + esc(open.id) + '">تم الفاتورة #' + invCode(open.id) + '</button></div>';
+    return '<div class="closebar"><div class="closebar-in">' +
+      '<button class="btn btn-primary" id="doneInv" data-inv="' + esc(open.id) + '">تم الفاتورة #' + invCode(open.id) + '</button>' +
+      '</div></div>';
   }
 
   function threadHTML(messages, isAdmin) {
@@ -800,11 +804,12 @@
     var name = B.branch ? B.branch.name : '';
     var sub = '<span class="dot"></span><b>فرع ' + esc(name || '…') + '</b><span class="grow"></span>' +
       (B.messages.length ? '<span class="lbl">' + cnt(B.messages.filter(function (m) { return m.kind === 'item'; }).length) + ' النهاردة</span>' : '');
+    var bar = B.loading ? '' : closeBarHTML();
     app.innerHTML = topbarHTML(sub, '<button class="tb-btn" id="rep" aria-label="تقارير">' + ICON.chart + '</button>' +
       '<button class="tb-btn" id="refresh" aria-label="تحديث">' + ICON.refresh + '</button>') +
-      '<div class="thread" id="thread">' +
+      '<div class="thread' + (bar ? ' hasbar' : '') + '" id="thread">' +
         (B.loading ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : threadHTML(B.messages, false)) +
-      '</div>' + (B.loading ? '' : closeBarHTML()) + composerHTML();
+      '</div>' + bar + composerHTML();
     paintImages(app);
     bindBranch();
     scrollBottom(B.lastCount !== B.messages.length);
