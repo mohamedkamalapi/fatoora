@@ -714,8 +714,8 @@
 
   function closeBarHTML() {
     var open = null;
-    B.messages.forEach(function (m) { if (m.kind === 'invoice' && !m.closed_at) open = m; });
-    if (!open) return '';
+    B.messages.forEach(function (m) { if (m.kind === 'invoice') open = m; });
+    if (!open || open.closed_at) return '';
     var has = B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === open.id; });
     if (!has) return '';
     return '<div class="closebar"><div class="closebar-in">' +
