@@ -835,13 +835,8 @@
     var open = null;
     B.messages.forEach(function (m) { if (m.kind === 'invoice') open = m; });
     var openInv = open && !open.closed_at ? open : null;
-    if (openInv) {
-      var has = B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === openInv.id; });
-      if (!has) {
-        return '<div class="closebar hint"><div class="closebar-in"><div class="chint">' +
-          'صوّر <b>أصناف الفاتورة #' + invCode(openInv.id) + '</b> من زرار الكاميرا — أول ما ينزل صنف هيظهرلك زرار <b>تم الفاتورة</b>' +
-          '</div></div></div>';
-      }
+    var hasItems = openInv ? B.messages.some(function (m) { return m.kind === 'item' && m.invoice_id === openInv.id; }) : false;
+    if (openInv && hasItems) {
       return '<div class="closebar"><div class="closebar-in">' +
         '<button class="btn btn-primary" id="doneInv" data-inv="' + esc(openInv.id) + '">تم الفاتورة #' + invCode(openInv.id) + '</button>' +
         '</div></div>';
@@ -851,6 +846,11 @@
       return '<div class="closebar"><div class="closebar-in">' +
         '<button class="btn btn-primary" id="doneInv" data-inv="">تم الفاتورة · ' + cnt(looseOpen.length) + '</button>' +
         '</div></div>';
+    }
+    if (openInv) {
+      return '<div class="closebar hint"><div class="closebar-in"><div class="chint">' +
+        'صوّر <b>أصناف الفاتورة #' + invCode(openInv.id) + '</b> من زرار الكاميرا — أول ما ينزل صنف هيظهرلك زرار <b>تم الفاتورة</b>' +
+        '</div></div></div>';
     }
     return '';
   }
