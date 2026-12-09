@@ -1489,14 +1489,7 @@
     var token = q.get('b');
     var h = location.hash.replace(/^#/, '');
     if (h.indexOf('/admin') === 0) {
-      var parts = h.split('/');
-      var k = (parts[2] || '').trim() || (q.get('k') || '').trim();
-      if (k) {
-        store('fs.akey', k);
-        try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
-      }
-      A.token = load('fs.akey') || '';
-      if (!A.token) { renderNoKey(); return; }
+      A.token = load('fs.device') || '';
       startAdmin();
       return;
     }
