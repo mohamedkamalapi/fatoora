@@ -354,6 +354,10 @@
     '.invkids{padding-inline-start:8px;border-inline-start:3px solid #DCE3EE;margin-top:6px}' +
     '.invgroup .bub{max-width:100%;width:100%}' +
     '.invgroup .bub .ph{object-fit:contain;background:#F7F9FC}' +
+    '.invsep{display:flex;align-items:center;gap:8px;margin:16px 0 8px;padding:0 2px}' +
+    '.invsep:before,.invsep:after{content:"";flex:1;height:1px;background:#DCE3EE}' +
+    '.invsep b{font-size:12px;font-weight:700;color:#123262;white-space:nowrap}' +
+    '.invsep .lbl{font-size:10.5px;color:#7A8296;white-space:nowrap}' +
     '.invno{margin-top:8px}' +
     '.invno .inp{font-size:12px;padding:7px 9px}' +
     '.sel{padding:6px 8px;font-size:12px;min-height:34px;width:auto;border-radius:10px}' +
@@ -657,9 +661,9 @@
 
   function invoiceBlockHTML(inv, kids) {
     return '<div class="invgroup">' +
-      '<div class="invgh"><b>فاتورة #' + invCode(inv.id) + '</b>' +
+      '<div class="invsep"><b>فاتورة #' + invCode(inv.id) + '</b>' +
         '<span class="lbl">' + (inv.supplier_no ? 'رقم المورد ' + esc(inv.supplier_no) : 'من غير رقم') + '</span>' +
-        '<span class="grow"></span><span class="lbl">' + (kids.length ? cnt(kids.length) : 'لسه مفيش أصناف') + '</span></div>' +
+        '<span class="lbl">' + (kids.length ? cnt(kids.length) : 'لسه مفيش أصناف') + '</span></div>' +
       bubbleHTML(inv, true) +
       (kids.length ? '<div class="invkids">' + kids.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div>' : '') +
       '</div>';
@@ -680,10 +684,15 @@
       else out += bubbleHTML(m, true);
     });
     if (loose.length) {
-      out += '<div class="invgroup noloose"><div class="invgh"><b>أصناف من غير فاتورة</b><span class="grow"></span><span class="lbl">' + cnt(loose.length) + '</span></div>' +
+      out += '<div class="invgroup noloose"><div class="invsep"><b>أصناف من غير فاتورة</b><span class="lbl">' + cnt(loose.length) + '</span></div>' +
         '<div class="invkids">' + loose.map(function (k) { return bubbleHTML(k, true); }).join('') + '</div></div>';
     }
     return out;
+  }
+
+  function invSepHTML(m) {
+    return '<div class="invsep"><b>فاتورة المورد #' + invCode(m.id) + '</b>' +
+      '<span class="lbl">الأصناف اللي تحتها بتتبعها</span></div>';
   }
 
   function threadHTML(messages, isAdmin) {
@@ -692,10 +701,16 @@
         '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>' +
         '</div><b>لسه مفيش حاجة</b><span>صوّر باركود أي صنف مش على السيستم وابعته</span></div>';
     }
-    var out = '', lastDay = '';
+    var out = '', lastDay = '', seenInv = false, looseMarked = false;
     messages.forEach(function (m) {
       var d = dayOf(m.created_at);
       if (d !== lastDay) { out += '<div class="day">' + (sameDay(m.created_at, Date.now()) ? 'النهاردة' : d) + '</div>'; lastDay = d; }
+      if (m.kind === 'invoice') {
+        out += invSepHTML(m); seenInv = true;
+      } else if (m.kind === 'item' && !seenInv && !looseMarked) {
+        out += '<div class="invsep"><b>أصناف من غير فاتورة</b><span class="lbl">مش مربوطة بفاتورة</span></div>';
+        looseMarked = true;
+      }
       out += bubbleHTML(m, isAdmin);
     });
     return out;
