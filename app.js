@@ -1012,8 +1012,9 @@
     $$('.icalc').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-m'), f = b.getAttribute('data-calc');
+        if (!f) return;
         var inp = document.querySelector('.ifin[data-m="' + id + '"][data-f="' + f + '"]');
-        openCalc(inp);
+        if (inp) openCalc(inp);
       });
     });
     var rp = $('#rep'); if (rp) rp.addEventListener('click', openBranchReports);
