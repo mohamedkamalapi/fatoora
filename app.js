@@ -1678,7 +1678,16 @@
   }
 
   async function refreshThreads() {
-    try { A.threads = (await adminThreads()) || []; } catch (e) { A.threads = []; console.error(e); }
+    try { A.threads = (await adminThreads()) || []; }
+    catch (e) {
+      A.threads = [];
+      if (String((e && e.message) || '').indexOf('not allowed') >= 0) {
+        unstore('fs.mode');
+        renderEnterCode('دخول الإدارة محتاج لينك المالك');
+        return;
+      }
+      console.error(e);
+    }
     A.loading = false;
     if (A.view === 'list') renderAdmin();
   }
@@ -1803,6 +1812,12 @@
   function boot() {
     var q = new URLSearchParams(location.search);
     var h = location.hash.replace(/^#/, '');
+    var k = String(q.get('k') || '').trim();
+    if (k) {
+      store('fs.device', k);
+      store('fs.mode', 'admin');
+      try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
+    }
     if (h.indexOf('/admin') === 0) {
       A.token = load('fs.device') || '';
       startAdmin();
