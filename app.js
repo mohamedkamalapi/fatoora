@@ -1816,7 +1816,10 @@
     if (k) {
       store('fs.device', k);
       store('fs.mode', 'admin');
+      A.token = k;
       try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
+      startAdmin();
+      return;
     }
     if (h.indexOf('/admin') === 0) {
       A.token = load('fs.device') || '';
