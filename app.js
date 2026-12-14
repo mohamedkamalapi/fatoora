@@ -899,7 +899,11 @@
     var typed = $('#txt') ? $('#txt').value : '';
     try {
       var d = await getBranchState(B.token);
-      if (!d || !d.branch) { renderNoLink(); return; }
+      if (!d || !d.branch) {
+        if (load('fs.branch') === B.token) unstore('fs.branch');
+        renderEnterCode('اللينك ده مش متسجل — الصق لينك فرع جديد');
+        return;
+      }
       B.branch = d.branch;
       store('fs.branch.' + B.token, d.branch);
       B.messages = d.messages || [];
@@ -1149,15 +1153,35 @@
     fileUrl(path).then(function (u) { $('.modal-b', m).innerHTML = '<img src="' + esc(u) + '" alt="">'; });
   }
 
-  function renderNoLink() {
-    app.innerHTML = topbarHTML('<b>لينك غير معروف</b>', '') +
-      '<div class="thread"><div class="empty" style="padding-top:70px"><b>اللينك ده مش متسجل</b><span>خد اللينك من المسؤول</span></div></div>';
+  function renderEnterCode(msg) {
+    if (B.poll) { clearInterval(B.poll); B.poll = null; }
+    app.innerHTML = topbarHTML('<b>فواتير صناع</b>', '') +
+      '<div class="login"><div class="login-card">' +
+      '<div style="text-align:center;margin-bottom:14px"><img src="icon-192.png" style="width:54px;height:54px;border-radius:12px" alt="">' +
+      '<div style="font-weight:700;font-size:16px;margin-top:8px">فواتير صناع</div>' +
+      '<div style="font-size:12px;color:#7A8296">فتح الفرع على الجهاز ده</div></div>' +
+      (msg ? '<div style="font-size:12px;color:#B42318;text-align:center;margin-bottom:10px">' + esc(msg) + '</div>' : '') +
+      '<div style="font-size:13px;color:#1F2430;text-align:center;line-height:1.7">الصق لينك الفرع اللي جالك من المسؤول مرة واحدة، وبعد كده هيفتح على طول من غير أي حاجة.</div>' +
+      '<div class="field" style="margin-top:12px"><label>لينك الفرع أو الكود</label><input class="inp" id="blink" dir="ltr" placeholder="https://...?b=xxxx" autocomplete="off"></div>' +
+      '<button class="btn btn-primary btn-block" id="bgo">افتح الفرع</button>' +
+      '<div style="text-align:center;margin-top:14px"><button id="badmin" style="border:0;background:transparent;font:inherit;font-size:12px;color:#7A8296;text-decoration:underline;cursor:pointer">دخول الإدارة (المالك)</button></div>' +
+      '</div></div>';
+    var ad = $('#badmin');
+    if (ad) ad.addEventListener('click', function () { A.token = load('fs.device') || ''; startAdmin(); });
+    var go = $('#bgo');
+    if (go) go.addEventListener('click', function () {
+      var t = parseBranchInput($('#blink').value);
+      if (!t) { toast('اللينك مش مفهوم', true); return; }
+      rememberBranch(t);
+      startBranch(t);
+    });
   }
 
   /* ================= admin ================= */
   var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null, lastAdded: null, accTab: 'inv', invoices: [], newItems: [], accLoading: false };
 
   function startAdmin() {
+    store('fs.mode', 'admin');
     if (DEMO) { A.view = 'list'; renderAdmin(); refreshThreads(); return; }
     renderAdmin(); refreshThreads();
     adminCleanup().then(function (r) { if (r && r.deleted) console.log('cleanup', r.deleted); }).catch(function () {});
@@ -1761,18 +1785,38 @@
   }
 
   /* ================= boot ================= */
+  function parseBranchInput(v) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    var m = v.match(/[?&]b=([A-Za-z0-9]+)/);
+    if (m) return m[1].toLowerCase();
+    if (/^[A-Za-z0-9]{5,20}$/.test(v)) return v.toLowerCase();
+    return '';
+  }
+
+  function rememberBranch(token) {
+    store('fs.mode', 'branch');
+    store('fs.branch', token);
+    try { history.replaceState(null, '', location.pathname + '#/b'); } catch (e) {}
+  }
+
   function boot() {
     var q = new URLSearchParams(location.search);
-    var token = q.get('b');
     var h = location.hash.replace(/^#/, '');
     if (h.indexOf('/admin') === 0) {
       A.token = load('fs.device') || '';
       startAdmin();
       return;
     }
-    if (token) { startBranch(token); return; }
+    var token = q.get('b');
+    if (!token && h.indexOf('b=') === 0) token = h.slice(2);
+    token = parseBranchInput(token || '');
+    if (token) { rememberBranch(token); startBranch(token); return; }
+    var saved = load('fs.branch');
+    if (saved) { startBranch(saved); return; }
+    if (load('fs.mode') === 'admin') { A.token = load('fs.device') || ''; startAdmin(); return; }
     if (DEMO) { startAdmin(); return; }
-    renderNoLink();
+    renderEnterCode('');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
