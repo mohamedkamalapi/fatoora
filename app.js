@@ -782,7 +782,8 @@
   function invoiceBlockHTML(inv, kids) {
     return '<div class="invgroup">' +
       '<div class="invsep"><b>فاتورة #' + invCode(inv.id) + '</b>' +
-        '<span class="lbl">' + (inv.supplier_no ? 'رقم المورد ' + esc(inv.supplier_no) : 'من غير رقم') + '</span>' +
+        '<span class="lbl">' + (inv.supplier_name ? esc(inv.supplier_name) : 'من غير مورد') + '</span>' +
+        '<span class="lbl">' + (inv.supplier_no ? 'رقم ' + esc(inv.supplier_no) : 'من غير رقم') + '</span>' +
         '<span class="lbl">' + (kids.length ? cnt(kids.length) : 'لسه مفيش أصناف') + '</span>' +
         (inv.closed_at ? '<span class="lbl">· مقفولة ✓</span>' : '') + '</div>' +
       bubbleHTML(inv, true) +
@@ -1083,6 +1084,13 @@
           '<div class="field"><label>السعر</label><input class="inp" id="sPrice" inputmode="decimal" placeholder="0.00"></div>' +
         '</div>' +
       '</div>' +
+      '<div id="sInvFields" style="display:none">' +
+        '<div class="field"><label>اسم المورد (اختياري)</label><input class="inp" id="sSupplier" placeholder="مثال: كابيتال تريد" autocomplete="off"></div>' +
+        '<div class="two">' +
+          '<div class="field"><label>رقم فاتورة المورد (اختياري)</label><input class="inp" id="sInvNo" dir="ltr" placeholder="020106" autocomplete="off"></div>' +
+          '<div class="field"><label>تاريخ الفاتورة (اختياري)</label><input class="inp" id="sInvDate" dir="ltr" type="date"></div>' +
+        '</div>' +
+      '</div>' +
       '<button class="btn btn-primary btn-block" id="sSend">إرسال الصنف</button>' +
       '</div>';
     document.body.appendChild(wrap);
@@ -1096,6 +1104,7 @@
         $$('#sMode button', wrap).forEach(function (x) { x.classList.remove('on'); });
         b.classList.add('on');
         $('#sFields', wrap).style.display = mode === 'item' ? '' : 'none';
+        var ivf = $('#sInvFields', wrap); if (ivf) ivf.style.display = mode === 'invoice' ? '' : 'none';
         $('#sSend', wrap).textContent = mode === 'item' ? 'إرسال الصنف' : 'إرسال الفاتورة';
       });
     });
@@ -1105,8 +1114,16 @@
       if (mode === 'invoice') {
         btn.disabled = true; btn.textContent = 'جاري الإرسال…';
         try {
+          var sup = ($('#sSupplier', wrap).value || '').trim();
+          var invno = ($('#sInvNo', wrap).value || '').trim();
+          var invdt = ($('#sInvDate', wrap).value || '').trim();
           var upi = await uploadPhoto(B.token, file);
-          await sendBranchMessage(B.token, { kind: 'invoice', photo_path: upi.path, file_name: upi.name });
+          var sent = await sendBranchMessage(B.token, { kind: 'invoice', photo_path: upi.path, file_name: upi.name });
+          if ((sup || invno || invdt) && sent && sent.id) {
+            try {
+              await rpc('branch_invoice_header', { p_token: B.token, p_message_id: sent.id, p_supplier: sup || null, p_supplier_no: invno || null, p_inv_date: invdt || null });
+            } catch (e2) { console.error(e2); toast('الفاتورة اتبعتت، بس بياناتها مش اتحفظت', true); }
+          }
           close();
           await refreshBranch();
           toast('الفاتورة اتبعتت، الأصناف اللي جاية هتتعلق بيها');
@@ -1448,11 +1465,12 @@
     return head + list.map(function (v) {
       var st = v.state || 'approved';
       var pill = st === 'pending' ? '<span class="pill new">معلقة</span>' : '<span class="pill matched">معتمدة</span>';
-      var title = v.source === 'branch' ? (v.branch_name || 'فرع') : (v.supplier || 'مورد');
+      var title = (v.source === 'branch' ? (v.supplier || v.branch_name || 'فرع') : (v.supplier || 'مورد'));
       var d = String(v.inv_date || v.created_at || '').slice(0, 10);
       var rows;
       if (v.source === 'branch') {
-        rows = '<div class="invrow"><span>عدد الأصناف</span><b>' + (v.items_count || 0) + '</b></div>' +
+        rows = '<div class="invrow"><span>الفرع</span><b>' + esc(v.branch_name || '') + '</b></div>' +
+          '<div class="invrow"><span>عدد الأصناف</span><b>' + (v.items_count || 0) + '</b></div>' +
           '<div class="invrow"><span>إجمالي الأصناف</span><b>' + money2(v.total) + '</b></div>' +
           '<div class="invrow"><span>رقم فاتورة المورد</span><b dir="ltr">' + (v.supplier_no ? esc(v.supplier_no) : '—') + '</b></div>' +
           '<div class="invrow"><span>وقت الإرسال</span><b>' + esc(timeOf(String(v.created_at || ''))) + '</b></div>';
