@@ -1738,10 +1738,11 @@
     });
     var lo = $('#logout');
     if (lo) lo.addEventListener('click', function () {
-      unstore('fs.session'); unstore('fs.adminkey'); unstore('fs.device');
-      session = null; A.token = '';
-      location.hash = '#/admin';
-      renderClaim('اتقفل على الجهاز ده. افتح لينك الإدارة تاني عشان يدخل.');
+      unstore('fs.session'); unstore('fs.adminkey'); unstore('fs.device'); unstore('fs.mode');
+      session = null; A.token = ''; A.threads = [];
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      renderEnterCode('');
+      toast('اتقفل على الجهاز ده');
     });
   }
 
