@@ -1153,6 +1153,87 @@
     fileUrl(path).then(function (u) { $('.modal-b', m).innerHTML = '<img src="' + esc(u) + '" alt="">'; });
   }
 
+  function sha256hex(s) {
+    if (!(window.crypto && crypto.subtle)) return Promise.reject(new Error('nocrypto'));
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s))).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
+
+  function pinOk(v) { v = String(v || '').trim(); return /^[0-9]{4,6}$/.test(v) ? v : ''; }
+
+  async function ownerState() { try { return await rpc('owner_pin_state', {}); } catch (e) { return null; } }
+
+  async function ownerLoginWithCode(code) {
+    var st = await ownerState();
+    if (!st || !st.set) return { ok: false, error: 'nosetup' };
+    var h = await sha256hex(st.salt + ':' + code);
+    var dev = newDeviceToken();
+    var r = await rpc('owner_pin_login', { p_hash: h, p_device: dev });
+    if (r && r.ok) { store('fs.device', dev); store('fs.mode', 'admin'); A.token = dev; }
+    return r || { ok: false, error: 'x' };
+  }
+
+  async function ownerClaimWithCode(code) {
+    var salt = newDeviceToken() + newDeviceToken();
+    var h = await sha256hex(salt + ':' + code);
+    var dev = newDeviceToken();
+    var r = await rpc('owner_pin_claim', { p_salt: salt, p_hash: h, p_device: dev });
+    if (r && r.ok) { store('fs.device', dev); store('fs.mode', 'admin'); A.token = dev; }
+    return r || { ok: false, error: 'x' };
+  }
+
+  async function ownerSetCode(code) {
+    var salt = newDeviceToken() + newDeviceToken();
+    var h = await sha256hex(salt + ':' + code);
+    return rpc('owner_pin_set', { p_device: A.token || '', p_salt: salt, p_hash: h });
+  }
+
+  async function fillOwnerBox() {
+    var box = $('#ownerBox'); if (!box) return;
+    var st = await ownerState();
+    if (st && st.set) {
+      box.innerHTML = '<div style="font-size:13px;font-weight:700;color:#123262;text-align:center;margin-bottom:8px">المالك</div>' +
+        '<div class="field"><label>كود المالك</label><input class="inp" id="opcode" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"></div>' +
+        '<button class="btn btn-primary btn-block" id="opgo">دخول الإدارة</button>' +
+        '<div style="font-size:11px;color:#7A8296;text-align:center;margin-top:8px">جهاز جديد؟ افتح لينك المالك مرة واحدة.</div>';
+      var g = $('#opgo');
+      if (g) g.addEventListener('click', async function () {
+        var c = pinOk($('#opcode').value);
+        if (!c) { toast('اكتب الكود', true); return; }
+        this.disabled = true; this.textContent = '…';
+        try {
+          var r = await ownerLoginWithCode(c);
+          if (r && r.ok) { startAdmin(); return; }
+          var e = (r && r.error) || '';
+          toast(e === 'locked' ? 'جرّب تاني بعد ربع ساعة' : e === 'nosetup' ? 'مفيش كود متسجل — افتح لينك المالك' : 'الكود غلط', true);
+        } catch (err) { toast('مش قادر أوصل', true); }
+        this.disabled = false; this.textContent = 'دخول الإدارة';
+      });
+      return;
+    }
+    box.innerHTML = '<div style="font-size:13px;font-weight:700;color:#123262;text-align:center;margin-bottom:8px">المالك؟ اختار كود</div>' +
+      '<div style="font-size:12px;color:#54607A;text-align:center;line-height:1.7;margin-bottom:8px">كود من 4 لـ 6 أرقام، مرة واحدة بس. بعد كده الأبليكيشن هيفتح على الإدارة لوحده.</div>' +
+      '<div class="field"><label>الكود</label><input class="inp" id="opnew" dir="ltr" inputmode="numeric" maxlength="6" placeholder="4-6 أرقام" autocomplete="off"></div>' +
+      '<div class="field"><label>أكّد الكود</label><input class="inp" id="opnew2" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="off"></div>' +
+      '<button class="btn btn-primary btn-block" id="opset">حفظ الكود وفتح الإدارة</button>' +
+      '<div style="font-size:11px;color:#7A8296;text-align:center;margin-top:8px">لو مش انت المالك، سيب الخانة دي وافتح بكود الفرع.</div>';
+    var s = $('#opset');
+    if (s) s.addEventListener('click', async function () {
+      var p1 = pinOk($('#opnew').value), p2 = pinOk($('#opnew2').value);
+      if (!p1) { toast('الكود 4-6 أرقام', true); return; }
+      if (p1 !== p2) { toast('الكودين مش زي بعض', true); return; }
+      this.disabled = true; this.textContent = '…';
+      try {
+        var r = await ownerClaimWithCode(p1);
+        if (r && r.ok) { toast('اتحفظ الكود'); startAdmin(); return; }
+        toast((r && r.error === 'already') ? 'فيه كود متسجل بالفعل — اكتبه فوق' : 'مش قادر أحفظ', true);
+        fillOwnerBox();
+      } catch (err) { toast('مش قادر أوصل', true); }
+      this.disabled = false; this.textContent = 'حفظ الكود وفتح الإدارة';
+    });
+  }
+
   function renderEnterCode(msg) {
     if (B.poll) { clearInterval(B.poll); B.poll = null; }
     app.innerHTML = topbarHTML('<b>فواتير صناع</b>', '') +
@@ -1164,14 +1245,9 @@
       '<div style="font-size:13px;color:#1F2430;text-align:center;line-height:1.7">الصق لينك الفرع اللي جالك من المسؤول مرة واحدة، وبعد كده هيفتح على طول من غير أي حاجة.</div>' +
       '<div class="field" style="margin-top:12px"><label>لينك الفرع، الكود، أو لينك المالك</label><input class="inp" id="blink" dir="ltr" placeholder="https://...?b=xxxx أو ?k=xxxx" autocomplete="off"></div>' +
       '<button class="btn btn-primary btn-block" id="bgo">افتح الفرع</button>' +
-      '<div style="text-align:center;margin-top:14px"><button id="badmin" style="border:0;background:transparent;font:inherit;font-size:12px;color:#7A8296;text-decoration:underline;cursor:pointer">دخول الإدارة (المالك)</button></div>' +
+      '<div id="ownerBox" style="margin-top:16px;border-top:1px solid #E6E9F0;padding-top:12px"></div>' +
       '</div></div>';
-    var ad = $('#badmin');
-    if (ad) ad.addEventListener('click', function () {
-      var dv = load('fs.device') || '';
-      if (!dv) { toast('الصق لينك المالك في الخانة اللي فوق واضغط افتح الفرع', true); return; }
-      A.token = dv; startAdmin();
-    });
+    fillOwnerBox();
     var go = $('#bgo');
     if (go) go.addEventListener('click', function () {
       var raw = $('#blink').value;
@@ -1390,16 +1466,34 @@
   function invCode(id) { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
 
   function invoicesHTML() {
-    if (!A.invoices.length) return '<div class="cardbox"><div class="cardhd">مفيش فواتير لسه</div><div class="pv" style="font-size:12px;color:#9aa1b0">أول ما تتسجل فاتورة مورد هتظهر هنا بالصافي والمرتجع</div></div>';
-    return A.invoices.map(function (v) {
+    var list = A.invoices || [];
+    if (!list.length) return '<div class="cardbox"><div class="cardhd">مفيش فواتير لسه</div><div class="pv" style="font-size:12px;color:#9aa1b0">أول ما يبعت فرع فاتورة مورد هتظهر هنا، معلقة لحد ما تتعتمد</div></div>';
+    var pend = list.filter(function (v) { return (v.state || 'approved') === 'pending'; }).length;
+    var head = '<div class="accbar"><span class="lbl">' + list.length + ' فاتورة</span>' +
+      (pend ? '<span class="pill new" style="margin-inline-start:6px">' + pend + ' معلقة</span>' : '') +
+      '<span style="flex:1"></span></div>';
+    return head + list.map(function (v) {
+      var st = v.state || 'approved';
+      var pill = st === 'pending' ? '<span class="pill new">معلقة</span>' : '<span class="pill matched">معتمدة</span>';
+      var title = v.source === 'branch' ? (v.branch_name || 'فرع') : (v.supplier || 'مورد');
+      var d = String(v.inv_date || v.created_at || '').slice(0, 10);
+      var rows;
+      if (v.source === 'branch') {
+        rows = '<div class="invrow"><span>عدد الأصناف</span><b>' + (v.items_count || 0) + '</b></div>' +
+          '<div class="invrow"><span>إجمالي الأصناف</span><b>' + money2(v.total) + '</b></div>' +
+          '<div class="invrow"><span>رقم فاتورة المورد</span><b dir="ltr">' + (v.supplier_no ? esc(v.supplier_no) : '—') + '</b></div>' +
+          '<div class="invrow"><span>وقت الإرسال</span><b>' + esc(timeOf(String(v.created_at || ''))) + '</b></div>';
+      } else {
+        rows = '<div class="invrow"><span>رقم فاتورتنا</span><b>' + esc(v.our_no || '-') + '</b></div>' +
+          '<div class="invrow"><span>رقم فاتورة المورد</span><b>' + esc(v.supplier_no || '-') + '</b></div>' +
+          '<div class="invrow"><span>الإجمالي المستلم</span><b>' + money2(v.received_total) + '</b></div>' +
+          '<div class="invrow"><span>المرتجع' + (v.return_name ? ' · ' + esc(v.return_name) : '') + '</span><b class="warn">' + money2(v.return_value) + '</b></div>' +
+          '<div class="invrow net"><span>الصافي</span><b>' + money2(v.net) + '</b></div>';
+      }
       return '<div class="invcard">' +
-        '<div class="invh"><b>' + esc(v.supplier) + '</b><span class="pill new">' + esc(String(v.inv_date || '').slice(0, 10)) + '</span></div>' +
-        '<div class="invrow"><span>رقم فاتورتنا</span><b>' + esc(v.our_no || '-') + '</b></div>' +
-        '<div class="invrow"><span>رقم فاتورة المورد</span><b>' + esc(v.supplier_no || '-') + '</b></div>' +
-        '<div class="invrow"><span>الإجمالي المستلم</span><b>' + money2(v.received_total) + '</b></div>' +
-        '<div class="invrow"><span>المرتجع' + (v.return_name ? ' · ' + esc(v.return_name) : '') + '</span><b class="warn">' + money2(v.return_value) + '</b></div>' +
-        '<div class="invrow net"><span>الصافي</span><b>' + money2(v.net) + '</b></div>' +
-        '</div>';
+        '<div class="invh"><b>' + esc(title) + '</b>' + pill + '</div>' +
+        '<div class="invrow"><span>التاريخ</span><b>' + esc(d) + '</b></div>' +
+        rows + '</div>';
     }).join('');
   }
 
@@ -1526,6 +1620,12 @@
         '</div>' +
         '<button class="btn btn-sm btn-block" id="retRun" style="margin-top:8px">نظّف دلوقتي</button>' +
       '</div>' +
+      '<div class="cardbox"><div class="cardhd">كود المالك</div>' +
+        '<div style="font-size:12px;color:#54607A;line-height:1.7">كود من 4 لـ 6 أرقام بيفتح الإدارة على أي جهاز من غير لينك. غيّره وقت ما تحب.</div>' +
+        '<div class="field" style="margin-top:8px"><label>كود جديد</label><input class="inp" id="opn1" dir="ltr" inputmode="numeric" maxlength="6" placeholder="4-6 أرقام" autocomplete="off"></div>' +
+        '<div class="field"><label>أكّد الكود</label><input class="inp" id="opn2" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="off"></div>' +
+        '<button class="btn btn-primary btn-block" id="opnsave">حفظ كود المالك</button>' +
+      '</div>' +
       '<button class="btn btn-block" id="logout">تسجيل خروج</button>' +
       '</div>';
   }
@@ -1622,6 +1722,19 @@
       try { await clearKey(); A.keyMeta = { set: false }; renderKeyState(); toast('المفتاح اتمسح'); }
       catch (e) { toast('المسح فشل', true); console.error(e); }
       this.disabled = false;
+    });
+    var ops = $('#opnsave');
+    if (ops) ops.addEventListener('click', async function () {
+      var p1 = pinOk(($('#opn1') || {}).value), p2 = pinOk(($('#opn2') || {}).value);
+      if (!p1) { toast('الكود 4-6 أرقام', true); return; }
+      if (p1 !== p2) { toast('الكودين مش زي بعض', true); return; }
+      this.disabled = true; this.textContent = '…';
+      try {
+        var r = await ownerSetCode(p1);
+        if (r && r.ok) { toast('اتحفظ كود المالك'); $('#opn1').value = ''; $('#opn2').value = ''; }
+        else toast('مش قادر أحفظ', true);
+      } catch (e) { toast('مش قادر أوصل', true); }
+      this.disabled = false; this.textContent = 'حفظ كود المالك';
     });
     var lo = $('#logout');
     if (lo) lo.addEventListener('click', function () {
