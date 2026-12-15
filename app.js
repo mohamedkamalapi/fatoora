@@ -1162,16 +1162,30 @@
       '<div style="font-size:12px;color:#7A8296">فتح الفرع على الجهاز ده</div></div>' +
       (msg ? '<div style="font-size:12px;color:#B42318;text-align:center;margin-bottom:10px">' + esc(msg) + '</div>' : '') +
       '<div style="font-size:13px;color:#1F2430;text-align:center;line-height:1.7">الصق لينك الفرع اللي جالك من المسؤول مرة واحدة، وبعد كده هيفتح على طول من غير أي حاجة.</div>' +
-      '<div class="field" style="margin-top:12px"><label>لينك الفرع أو الكود</label><input class="inp" id="blink" dir="ltr" placeholder="https://...?b=xxxx" autocomplete="off"></div>' +
+      '<div class="field" style="margin-top:12px"><label>لينك الفرع، الكود، أو لينك المالك</label><input class="inp" id="blink" dir="ltr" placeholder="https://...?b=xxxx أو ?k=xxxx" autocomplete="off"></div>' +
       '<button class="btn btn-primary btn-block" id="bgo">افتح الفرع</button>' +
       '<div style="text-align:center;margin-top:14px"><button id="badmin" style="border:0;background:transparent;font:inherit;font-size:12px;color:#7A8296;text-decoration:underline;cursor:pointer">دخول الإدارة (المالك)</button></div>' +
       '</div></div>';
     var ad = $('#badmin');
-    if (ad) ad.addEventListener('click', function () { A.token = load('fs.device') || ''; startAdmin(); });
+    if (ad) ad.addEventListener('click', function () {
+      var dv = load('fs.device') || '';
+      if (!dv) { toast('الصق لينك المالك في الخانة اللي فوق واضغط افتح الفرع', true); return; }
+      A.token = dv; startAdmin();
+    });
     var go = $('#bgo');
     if (go) go.addEventListener('click', function () {
-      var t = parseBranchInput($('#blink').value);
-      if (!t) { toast('اللينك مش مفهوم', true); return; }
+      var raw = $('#blink').value;
+      var k = parseOwnerInput(raw);
+      if (k) {
+        store('fs.device', k);
+        store('fs.mode', 'admin');
+        A.token = k;
+        try { history.replaceState(null, '', location.pathname + '#/admin'); } catch (e) {}
+        startAdmin();
+        return;
+      }
+      var t = parseBranchInput(raw);
+      if (!t) { toast('اللينك مش مفهوم — الصق لينك الفرع أو لينك المالك كامل', true); return; }
       rememberBranch(t);
       startBranch(t);
     });
@@ -1794,6 +1808,15 @@
   }
 
   /* ================= boot ================= */
+  function parseOwnerInput(v) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    var m = v.match(/[?&]k=([A-Za-z0-9_-]{10,})/);
+    if (m) return m[1];
+    if (/^[0-9a-fA-F]{40}$/.test(v)) return v.toLowerCase();
+    return '';
+  }
+
   function parseBranchInput(v) {
     v = String(v || '').trim();
     if (!v) return '';
