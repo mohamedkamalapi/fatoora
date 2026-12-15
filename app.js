@@ -1025,7 +1025,7 @@
     var rp = $('#rep'); if (rp) rp.addEventListener('click', openBranchReports);
     var att = $('#att'); if (att) att.addEventListener('click', function () { $('#invInput').click(); });
     var ci = $('#camInput'); if (ci) ci.addEventListener('change', function () { if (ci.files[0]) openSheet(ci.files[0]); ci.value = ''; });
-    var ii = $('#invInput'); if (ii) ii.addEventListener('change', function () { if (ii.files[0]) sendInvoice(ii.files[0]); ii.value = ''; });
+    var ii = $('#invInput'); if (ii) ii.addEventListener('change', function () { if (ii.files[0]) openSheet(ii.files[0], 'invoice'); ii.value = ''; });
     var txt = $('#txt'), snd = $('#sendT');
     if (txt) {
       txt.addEventListener('input', function () { snd.disabled = !txt.value.trim(); });
@@ -1069,14 +1069,15 @@
     } catch (e) { toast('الرفع فشل، جرّب تاني', true); console.error(e); }
   }
 
-  function openSheet(file) {
+  function openSheet(file, defMode) {
+    var startMode = defMode === 'invoice' ? 'invoice' : 'item';
     var url = URL.createObjectURL(file);
     var wrap = document.createElement('div');
     wrap.className = 'sheet-bg';
     wrap.innerHTML = '<div class="sheet">' +
       '<div class="sheet-h"><b>الصورة دي إيه؟</b><button class="btn btn-sm btn-ghost" id="sx">إلغاء</button></div>' +
       '<img class="sheet-img" src="' + url + '" alt="">' +
-      '<div class="seg" id="sMode"><button data-mode="item" class="on">صنف</button><button data-mode="invoice">دي فاتورة المورد</button></div>' +
+      '<div class="seg" id="sMode"><button data-mode="item"' + (startMode === 'item' ? ' class="on"' : '') + '>صنف</button><button data-mode="invoice"' + (startMode === 'invoice' ? ' class="on"' : '') + '>دي فاتورة المورد</button></div>' +
       '<div id="sFields">' +
         '<div class="field"><label>الباركود</label><input class="inp" id="sBarcode" inputmode="numeric" placeholder="لو مش مقروء اكتبه" dir="ltr"></div>' +
         '<div class="two">' +
@@ -1094,10 +1095,15 @@
       '<button class="btn btn-primary btn-block" id="sSend">إرسال الصنف</button>' +
       '</div>';
     document.body.appendChild(wrap);
+    if (startMode === 'invoice') {
+      var sf0 = $('#sFields', wrap); if (sf0) sf0.style.display = 'none';
+      var iv0 = $('#sInvFields', wrap); if (iv0) iv0.style.display = '';
+      var sb0 = $('#sSend', wrap); if (sb0) sb0.textContent = 'إرسال الفاتورة';
+    }
     wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
     function close() { URL.revokeObjectURL(url); wrap.remove(); }
     $('#sx', wrap).addEventListener('click', close);
-    var mode = 'item';
+    var mode = startMode;
     $$('#sMode button', wrap).forEach(function (b) {
       b.addEventListener('click', function () {
         mode = b.getAttribute('data-mode');
@@ -1258,7 +1264,7 @@
   }
 
   /* ================= admin ================= */
-  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null, lastAdded: null, accTab: 'inv', invoices: [], newItems: [], accLoading: false };
+  var A = { view: 'list', branchId: '', branchName: '', messages: [], threads: [], loading: true, token: '', tab: 'chats', newName: '', stats: null, statsLoading: false, keyMeta: null, lastAdded: null, accTab: 'inv', invoices: [], newItems: [], accLoading: false, invId: '', invDoc: null, totals: null };
 
   function startAdmin() {
     store('fs.mode', 'admin');
@@ -1416,12 +1422,38 @@
         '<div class="stat"><div class="stat-v warn">' + (s.pending || 0) + '</div><div class="stat-l">لسه</div></div>' +
         '<div class="stat"><div class="stat-v">' + (s.branches_sent_today || 0) + ' / ' + (s.branches_total || 0) + '</div><div class="stat-l">فروع بعتت النهاردة</div></div>' +
       '</div>' +
+      '<div id="repTotals">' + (A.totals ? totalsHTML() : '<div class="skel"></div>') + '</div>' +
       '<div class="cardbox"><div class="cardhd">الإجمالي</div>' +
         '<div class="setrow"><div class="mid"><div class="nm">كل الفواتير</div></div><b style="color:#123262">' + (s.invoices_total || 0) + '</b></div>' +
         '<div class="setrow"><div class="mid"><div class="nm">أصناف النهاردة</div></div><b style="color:#123262">' + (s.items_today || 0) + '</b></div>' +
       '</div>' +
       '<button class="btn btn-block" id="repRefresh">تحديث الأرقام</button>' +
       '</div>';
+  }
+
+  async function adminTotals() { if (DEMO) return null; return rpc('admin_totals', { p_token: A.token || null }); }
+
+  function totalsHTML() {
+    var t = A.totals || { total: 0, invoices: 0, branches: [], suppliers: [] };
+    function rows(arr, empty) {
+      if (!arr || !arr.length) return '<div class="pv" style="font-size:12px;color:#9aa1b0">' + empty + '</div>';
+      return arr.map(function (x) {
+        return '<div class="setrow"><div class="mid"><div class="nm">' + esc(x.name || 'من غير اسم') + '</div>' +
+          '<div class="pv">' + (x.count || 0) + ' فاتورة</div></div>' +
+          '<b style="color:#123262">' + money2(x.total) + '</b></div>';
+      }).join('');
+    }
+    return '<div class="cardbox"><div class="cardhd">إجمالي المشتريات</div>' +
+        '<div class="stat-v" style="color:#123262">' + money2(t.total) + '</div>' +
+        '<div class="pv" style="font-size:12px;color:#54607A">' + (t.invoices || 0) + ' فاتورة</div></div>' +
+      '<div class="cardbox"><div class="cardhd">إجمالي كل فرع</div>' + rows(t.branches, 'مفيش فواتير لسه') + '</div>' +
+      '<div class="cardbox"><div class="cardhd">إجمالي كل مورد</div>' + rows(t.suppliers, 'مفيش موردين متسجلين لسه') + '</div>';
+  }
+
+  async function loadTotals(force) {
+    if (A.totals && !force) return;
+    try { A.totals = await adminTotals(); } catch (e) { console.error(e); return; }
+    if (A.tab === 'reports') renderAdmin();
   }
 
   function money2(n) { var v = Number(n || 0); return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -1455,6 +1487,102 @@
 
   function invCode(id) { return String(id || '').replace(/-/g, '').slice(0, 6).toUpperCase(); }
 
+  async function accInvoiceDetail(id) { if (DEMO) return { ok: false }; return rpc('admin_invoice_detail', { p_token: A.token || null, p_id: id }); }
+
+  function openInvoice(id) {
+    A.view = 'invoice'; A.invId = id; A.invDoc = null; renderAdmin();
+    accInvoiceDetail(id).then(function (d) {
+      A.invDoc = d || { ok: false };
+      if (A.view === 'invoice') renderAdmin();
+    }).catch(function (e) {
+      console.error(e); A.invDoc = { ok: false };
+      if (A.view === 'invoice') renderAdmin();
+    });
+  }
+
+  function invDocStyles() {
+    return '<style>' +
+      '@page{size:A4;margin:14mm}' +
+      '.invdoc{background:#fff;color:#111;font-family:"Segoe UI",Tahoma,Arial,sans-serif;max-width:820px;margin:0 auto;padding:18px}' +
+      '.invhead{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #123262;padding-bottom:10px;margin-bottom:14px}' +
+      '.ih-sup{font-size:22px;font-weight:800;color:#123262}' +
+      '.ih-sub{font-size:12px;color:#54607A;margin-top:4px}' +
+      '.ih-l div{display:flex;justify-content:space-between;gap:14px;font-size:12px;color:#33405A;margin-bottom:4px}' +
+      '.invtbl{width:100%;border-collapse:collapse;font-size:13px}' +
+      '.invtbl th,.invtbl td{border:1px solid #D8DEEA;padding:7px 8px;text-align:right}' +
+      '.invtbl th{background:#F3F6FB;color:#123262;font-weight:700}' +
+      '.invtbl tfoot td{font-weight:800;background:#F7FAFF}' +
+      '</style>';
+  }
+
+  function invDocBodyHTML(forPrint) {
+    var d = A.invDoc;
+    if (!d) return '<div class="skel"></div>';
+    if (!d.ok) return '<div class="cardbox"><div class="cardhd">الفاتورة مش موجودة</div></div>';
+    var h = d.header || {};
+    var items = d.items || [];
+    var st = (h.status === 'new' || h.status === 'pending') ? 'معلقة' : 'معتمدة';
+    var rows = items.map(function (it, ix) {
+      var cell;
+      if (it.name) { cell = esc(it.name); }
+      else {
+        cell = '<span style="color:#B26A00" dir="ltr">' + esc(it.barcode || '') + '</span>';
+        if (!forPrint) {
+          cell += '<div style="margin-top:6px;display:flex;gap:6px"><input class="inp" id="nm' + ix + '" placeholder="اسم الصنف من السيستم" style="height:30px;font-size:12px"><button class="btn btn-sm" data-name="' + esc(it.barcode || '') + '" data-ix="' + ix + '">حفظ</button></div>';
+        }
+      }
+      return '<tr><td>' + (ix + 1) + '</td><td dir="ltr" style="font-family:monospace">' + esc(it.barcode || '') + '</td><td>' + cell + '</td>' +
+        '<td>' + (it.qty == null ? '' : it.qty) + '</td><td>' + money2(it.price) + '</td><td>' + money2(it.total) + '</td></tr>';
+    }).join('');
+    return '<div class="invdoc">' +
+      '<div class="invhead"><div class="ih-r"><div class="ih-sup">' + esc(h.supplier || 'فاتورة مورد') + '</div>' +
+        '<div class="ih-sub">فاتورة مورد · ' + st + '</div></div>' +
+        '<div class="ih-l">' +
+          '<div><span>رقم فاتورتنا</span><b dir="ltr">' + esc(h.our_no || invCode(h.id)) + '</b></div>' +
+          '<div><span>رقم فاتورة المورد</span><b dir="ltr">' + (h.supplier_no ? esc(h.supplier_no) : '—') + '</b></div>' +
+          '<div><span>تاريخ الفاتورة</span><b>' + esc(String(h.inv_date || h.created_at || '').slice(0, 10)) + '</b></div>' +
+          '<div><span>الفرع</span><b>' + esc(h.branch || '') + '</b></div>' +
+        '</div></div>' +
+      '<table class="invtbl"><thead><tr><th>#</th><th>الباركود</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="6" style="text-align:center;color:#9aa1b0">مفيش أصناف على الفاتورة</td></tr>') + '</tbody>' +
+      '<tfoot><tr><td colspan="5">الإجمالي</td><td>' + money2(d.total) + '</td></tr></tfoot></table>' +
+      '</div>';
+  }
+
+  function renderInvoiceView() {
+    return '<div class="setpage">' +
+      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+        '<button class="btn btn-sm" id="invBack">رجوع</button>' +
+        '<button class="btn btn-sm btn-primary" id="invPrint">طباعة / PDF</button>' +
+      '</div>' + invDocStyles() + '<div id="invDocWrap">' + invDocBodyHTML(false) + '</div></div>';
+  }
+
+  function bindInvoiceView() {
+    var b = $('#invBack'); if (b) b.addEventListener('click', function () { A.view = 'list'; A.tab = 'acc'; renderAdmin(); });
+    var p = $('#invPrint'); if (p) p.addEventListener('click', printInvoice);
+    $('[data-name]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var bc = btn.getAttribute('data-name'), ix = btn.getAttribute('data-ix');
+        var inp = $('#nm' + ix); var nm = inp ? (inp.value || '').trim() : '';
+        if (!nm) { toast('اكتب اسم الصنف', true); return; }
+        btn.disabled = true;
+        try { await itemSet(bc, nm, null, true); toast('اتحفظ الاسم'); openInvoice(A.invId); }
+        catch (e) { btn.disabled = false; toast('مش قادر أحفظ', true); console.error(e); }
+      });
+    });
+  }
+
+  function printInvoice() {
+    var w = window.open('', '_blank');
+    if (!w) { toast('المتصفح منع نافذة الطباعة', true); return; }
+    var h = (A.invDoc && A.invDoc.header) || {};
+    var title = 'فاتورة ' + (h.supplier || '') + ' ' + (h.supplier_no || '');
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' + invDocStyles() + '</head><body>' + invDocBodyHTML(true) + '</body></html>');
+    w.document.close();
+    w.focus();
+    setTimeout(function () { try { w.print(); } catch (e) { console.error(e); } }, 500);
+  }
+
   function invoicesHTML() {
     var list = A.invoices || [];
     if (!list.length) return '<div class="cardbox"><div class="cardhd">مفيش فواتير لسه</div><div class="pv" style="font-size:12px;color:#9aa1b0">أول ما يبعت فرع فاتورة مورد هتظهر هنا، معلقة لحد ما تتعتمد</div></div>';
@@ -1481,7 +1609,7 @@
           '<div class="invrow"><span>المرتجع' + (v.return_name ? ' · ' + esc(v.return_name) : '') + '</span><b class="warn">' + money2(v.return_value) + '</b></div>' +
           '<div class="invrow net"><span>الصافي</span><b>' + money2(v.net) + '</b></div>';
       }
-      return '<div class="invcard">' +
+      return '<div class="invcard" data-open="' + esc(v.id) + '" style="cursor:pointer">' +
         '<div class="invh"><b>' + esc(title) + '</b>' + pill + '</div>' +
         '<div class="invrow"><span>التاريخ</span><b>' + esc(d) + '</b></div>' +
         rows + '</div>';
@@ -1543,6 +1671,9 @@
       });
     });
     var x = $('#accXls'); if (x) x.addEventListener('click', accExport);
+    $('[data-open]').forEach(function (c) {
+      c.addEventListener('click', function () { openInvoice(c.getAttribute('data-open')); });
+    });
     $$('[data-done]').forEach(function (b) {
       b.addEventListener('click', async function () {
         this.disabled = true;
@@ -1553,7 +1684,8 @@
   }
 
   function bindReports() {
-    var r = $('#repRefresh'); if (r) r.addEventListener('click', loadStats);
+    var r = $('#repRefresh'); if (r) r.addEventListener('click', function () { loadStats(); loadTotals(true); });
+    loadTotals(false);
   }
 
   async function adminSetInvoiceNo(id, no) { if (DEMO) return { ok: true }; return rpc('admin_set_invoice_no', { p_token: A.token || null, p_message_id: id, p_no: no }); }
@@ -1749,6 +1881,12 @@
 
   function renderAdmin() {
     if (A.view === 'thread') return renderThread();
+    if (A.view === 'invoice') {
+      app.innerHTML = ADMINCSS + VCSS + topbarHTML('<b>فاتورة مورد</b><span class="grow"></span>', '') + renderInvoiceView() + navHTML();
+      bindNav();
+      bindInvoiceView();
+      return;
+    }
     var unread = A.threads.reduce(function (s, t) { return s + (t.unread || 0); }, 0);
     var sub;
     if (A.tab === 'settings') {
