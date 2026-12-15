@@ -1174,15 +1174,6 @@
     return r || { ok: false, error: 'x' };
   }
 
-  async function ownerClaimWithCode(code) {
-    var salt = newDeviceToken() + newDeviceToken();
-    var h = await sha256hex(salt + ':' + code);
-    var dev = newDeviceToken();
-    var r = await rpc('owner_pin_claim', { p_salt: salt, p_hash: h, p_device: dev });
-    if (r && r.ok) { store('fs.device', dev); store('fs.mode', 'admin'); A.token = dev; }
-    return r || { ok: false, error: 'x' };
-  }
-
   async function ownerSetCode(code) {
     var salt = newDeviceToken() + newDeviceToken();
     var h = await sha256hex(salt + ':' + code);
@@ -1212,26 +1203,8 @@
       });
       return;
     }
-    box.innerHTML = '<div style="font-size:13px;font-weight:700;color:#123262;text-align:center;margin-bottom:8px">المالك؟ اختار كود</div>' +
-      '<div style="font-size:12px;color:#54607A;text-align:center;line-height:1.7;margin-bottom:8px">كود من 4 لـ 6 أرقام، مرة واحدة بس. بعد كده الأبليكيشن هيفتح على الإدارة لوحده.</div>' +
-      '<div class="field"><label>الكود</label><input class="inp" id="opnew" dir="ltr" inputmode="numeric" maxlength="6" placeholder="4-6 أرقام" autocomplete="off"></div>' +
-      '<div class="field"><label>أكّد الكود</label><input class="inp" id="opnew2" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="off"></div>' +
-      '<button class="btn btn-primary btn-block" id="opset">حفظ الكود وفتح الإدارة</button>' +
-      '<div style="font-size:11px;color:#7A8296;text-align:center;margin-top:8px">لو مش انت المالك، سيب الخانة دي وافتح بكود الفرع.</div>';
-    var s = $('#opset');
-    if (s) s.addEventListener('click', async function () {
-      var p1 = pinOk($('#opnew').value), p2 = pinOk($('#opnew2').value);
-      if (!p1) { toast('الكود 4-6 أرقام', true); return; }
-      if (p1 !== p2) { toast('الكودين مش زي بعض', true); return; }
-      this.disabled = true; this.textContent = '…';
-      try {
-        var r = await ownerClaimWithCode(p1);
-        if (r && r.ok) { toast('اتحفظ الكود'); startAdmin(); return; }
-        toast((r && r.error === 'already') ? 'فيه كود متسجل بالفعل — اكتبه فوق' : 'مش قادر أحفظ', true);
-        fillOwnerBox();
-      } catch (err) { toast('مش قادر أوصل', true); }
-      this.disabled = false; this.textContent = 'حفظ الكود وفتح الإدارة';
-    });
+    box.innerHTML = '<div style="font-size:13px;font-weight:700;color:#123262;text-align:center;margin-bottom:8px">المالك</div>' +
+      '<div style="font-size:12px;color:#54607A;text-align:center;line-height:1.7">لو ده جهاز المالك: افتح لينك المالك مرة واحدة من الخانة اللي فوق، وبعد كده حدّد كودك من الإعدادات. الجهاز هيفتح على الإدارة لوحده بعد كده.</div>';
   }
 
   function renderEnterCode(msg) {
