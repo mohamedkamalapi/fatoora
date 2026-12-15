@@ -1671,7 +1671,7 @@
       });
     });
     var x = $('#accXls'); if (x) x.addEventListener('click', accExport);
-    $('[data-open]').forEach(function (c) {
+    $$('[data-open]').forEach(function (c) {
       c.addEventListener('click', function () { openInvoice(c.getAttribute('data-open')); });
     });
     $$('[data-done]').forEach(function (b) {
