@@ -1512,6 +1512,10 @@
       '.invtbl th,.invtbl td{border:1px solid #D8DEEA;padding:7px 8px;text-align:right}' +
       '.invtbl th{background:#F3F6FB;color:#123262;font-weight:700}' +
       '.invtbl tfoot td{font-weight:800;background:#F7FAFF}' +
+      '@media print{body{background:#fff!important;margin:0}' +
+      '.topbar,.subbar,.nav,.no-print{display:none!important}' +
+      '.setpage{padding:0!important}' +
+      '.invdoc{max-width:none!important;box-shadow:none!important;padding:0!important}}' +
       '</style>';
   }
 
@@ -1551,7 +1555,7 @@
 
   function renderInvoiceView() {
     return '<div class="setpage">' +
-      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+      '<div class="no-print" style="display:flex;gap:8px;margin-bottom:10px">' +
         '<button class="btn btn-sm" id="invBack">رجوع</button>' +
         '<button class="btn btn-sm btn-primary" id="invPrint">طباعة / PDF</button>' +
       '</div>' + invDocStyles() + '<div id="invDocWrap">' + invDocBodyHTML(false) + '</div></div>';
@@ -1560,7 +1564,7 @@
   function bindInvoiceView() {
     var b = $('#invBack'); if (b) b.addEventListener('click', function () { A.view = 'list'; A.tab = 'acc'; renderAdmin(); });
     var p = $('#invPrint'); if (p) p.addEventListener('click', printInvoice);
-    $('[data-name]').forEach(function (btn) {
+    $$('[data-name]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var bc = btn.getAttribute('data-name'), ix = btn.getAttribute('data-ix');
         var inp = $('#nm' + ix); var nm = inp ? (inp.value || '').trim() : '';
@@ -1573,8 +1577,9 @@
   }
 
   function printInvoice() {
-    var w = window.open('', '_blank');
-    if (!w) { toast('المتصفح منع نافذة الطباعة', true); return; }
+    var w = null;
+    try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (!w) { toast('بنطبع من الصفحة دي…'); setTimeout(function () { try { window.print(); } catch (e) { toast('الطباعة مش متاحة على المتصفح ده', true); } }, 300); return; }
     var h = (A.invDoc && A.invDoc.header) || {};
     var title = 'فاتورة ' + (h.supplier || '') + ' ' + (h.supplier_no || '');
     w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' + invDocStyles() + '</head><body>' + invDocBodyHTML(true) + '</body></html>');
